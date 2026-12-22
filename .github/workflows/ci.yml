@@ -1,0 +1,41 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-15]
+        python-version: ["3.11", "3.12", "3.13"]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: Install package and test dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e ".[dev]"
+      - name: Lint with ruff
+        run: ruff check src tests
+      - name: Run offline test suite
+        run: pytest -v
+      - name: Verify source & wheel packaging
+        run: |
+          pip install build
+          python -m build
+          ls -lh dist/
+          python -m venv /tmp/smoke-venv
+          /tmp/smoke-venv/bin/pip install --no-deps dist/*.whl
+          /tmp/smoke-venv/bin/pip install numpy
+          /tmp/smoke-venv/bin/ane-semantic --help > /dev/null
+          /tmp/smoke-venv/bin/ane-semantic packet --help > /dev/null
+          /tmp/smoke-venv/bin/ane-semantic probe > /dev/null
+          /tmp/smoke-venv/bin/python -c "import ane_semantic, ane_semantic.packet, pathlib; p = pathlib.Path(ane_semantic.__file__).parent; assert (p / 'native/l1d_fast.c').is_file() and (p / 'static/dashboard.html').is_file()"

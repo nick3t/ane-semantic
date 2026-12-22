@@ -1,0 +1,3651 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <meta name="ane-token" content="__ANE_UI_SESSION_TOKEN__">
+  <title>ane-semantic · Control Plane</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #0b0b0c;
+      --s1: #131315;
+      --s2: #1a1a1d;
+      --s3: #222226;
+      --line: rgba(255, 255, 255, 0.08);
+      --line-hi: rgba(255, 255, 255, 0.16);
+      --fg: #e8e8ea;
+      --fg2: #a1a1aa;
+      --fg3: #6b6b73;
+      --amber: #f5a524;
+      --amber-bg: rgba(245, 165, 36, 0.12);
+      --amber-tint: rgba(245, 165, 36, 0.09);
+      --violet: #a78bfa;
+      --violet-bg: rgba(167, 139, 250, 0.14);
+      --sky: #38bdf8;
+      --sky-bg: rgba(56, 189, 248, 0.13);
+      --green: #22c55e;
+      --green-bg: rgba(34, 197, 94, 0.12);
+      --red: #ef4444;
+      --red-bg: rgba(239, 68, 68, 0.14);
+      --cpu: #71717a;
+      --scrollbar-thumb: #34343b;
+      --scrollbar-track: #111113;
+      --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
+      --font-mono: "SF Mono", ui-monospace, Menlo, Monaco, monospace;
+      accent-color: var(--amber);
+      scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
+    }
+
+    * { box-sizing: border-box; }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: 100%;
+      background: var(--bg);
+      color: var(--fg);
+      font-family: var(--font-sans);
+      font-size: 13px;
+      line-height: 1.45;
+      -webkit-font-smoothing: antialiased;
+      overflow: hidden;
+    }
+
+    .scroller {
+      scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
+      scrollbar-width: thin;
+    }
+
+    @supports not (scrollbar-color: auto) {
+      .scroller { scrollbar-width: auto; }
+      .scroller::-webkit-scrollbar { width: 8px; height: 8px; }
+      .scroller::-webkit-scrollbar-thumb { background: var(--scrollbar-thumb); border-radius: 4px; }
+      .scroller::-webkit-scrollbar-track { background: var(--scrollbar-track); }
+    }
+
+    .visually-hidden {
+      position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+      overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;
+    }
+
+    .num { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+    .unit { font-size: 11px; color: var(--fg3); font-weight: 400; margin-left: 2px; }
+    .label {
+      font-size: 11px;
+      font-weight: 500;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--fg3);
+    }
+
+    /* App Shell */
+    .app {
+      display: grid;
+      grid-template-rows: 44px minmax(0, 1fr) 26px;
+      height: 100vh;
+    }
+
+    /* 44px Precision Topbar */
+    header.topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 0 14px;
+      background: var(--s1);
+      border-bottom: 1px solid var(--line);
+    }
+
+    .brand-group {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .wordmark {
+      font-family: var(--font-mono);
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--fg);
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      white-space: nowrap;
+      cursor: pointer;
+    }
+
+    .wordmark .sq {
+      width: 8px;
+      height: 8px;
+      border-radius: 2px;
+      background: var(--amber);
+    }
+
+    .ver {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--fg3);
+    }
+
+    .top-status {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      overflow-x: auto;
+      flex-shrink: 0;
+    }
+    header.topbar select, .top-status button {
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 3px 8px;
+      border-radius: 5px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-variant-numeric: tabular-nums;
+      border: 1px solid var(--line);
+      background: var(--bg);
+      color: var(--fg2);
+      white-space: nowrap;
+    }
+
+    .status-pill .dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--fg3);
+    }
+
+    .status-pill.ok { border-color: rgba(34, 197, 94, 0.35); color: var(--fg); }
+    .status-pill.ok .dot { background: var(--green); }
+    .status-pill.amber { border-color: rgba(245, 165, 36, 0.38); color: var(--fg); }
+    .status-pill.amber .dot { background: var(--amber); }
+    .status-pill.violet { border-color: rgba(167, 139, 250, 0.35); color: var(--fg); }
+    .status-pill.violet .dot { background: var(--violet); }
+    .status-pill.sky { border-color: rgba(56, 189, 248, 0.35); color: var(--fg); }
+    .status-pill.sky .dot { background: var(--sky); }
+    .status-pill.unknown {
+      border-style: dashed;
+      border-color: var(--line-hi);
+      color: var(--fg3);
+      background: repeating-linear-gradient(
+        -45deg,
+        transparent,
+        transparent 5px,
+        rgba(255, 255, 255, 0.025) 5px,
+        rgba(255, 255, 255, 0.025) 10px
+      );
+    }
+    .status-pill.unknown .dot { background: transparent; border: 1px solid var(--fg3); }
+    .status-pill.err { border-color: rgba(239, 68, 68, 0.45); color: var(--red); }
+    .status-pill.err .dot { background: var(--red); }
+
+    /* Controls */
+    button, input, select {
+      font-family: inherit;
+      font-size: 12px;
+      color: var(--fg);
+    }
+
+    button {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      padding: 5px 10px;
+      border-radius: 6px;
+      border: 1px solid var(--line-hi);
+      background: var(--s2);
+      color: var(--fg);
+      font-weight: 500;
+      cursor: pointer;
+    }
+
+    button:hover:not(:disabled) { background: var(--s3); border-color: rgba(255, 255, 255, 0.24); }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+    button:focus-visible, input:focus-visible, select:focus-visible {
+      outline: 1.5px solid var(--amber);
+      outline-offset: 1px;
+    }
+
+    button.primary {
+      background: var(--amber);
+      border-color: var(--amber);
+      color: #0b0b0c;
+      font-weight: 600;
+    }
+    button.primary:hover:not(:disabled) { background: #fbb743; border-color: #fbb743; }
+
+    button.ghost {
+      background: transparent;
+      border-color: transparent;
+      color: var(--fg2);
+    }
+    button.ghost:hover:not(:disabled) { background: var(--s2); color: var(--fg); border-color: var(--line); }
+
+    button.danger {
+      background: transparent;
+      border-color: var(--line);
+      color: var(--fg2);
+    }
+    button.danger:hover:not(:disabled) { border-color: rgba(239, 68, 68, 0.45); color: var(--red); background: var(--red-bg); }
+    button.danger.armed {
+      background: var(--red);
+      border-color: var(--red);
+      color: #fff;
+      font-weight: 600;
+    }
+
+    button.xs { padding: 3px 7px; font-size: 11px; border-radius: 5px; }
+
+    input[type="text"], input[type="search"], input[type="number"], select {
+      background: var(--bg);
+      border: 1px solid var(--line-hi);
+      border-radius: 6px;
+      padding: 5px 9px;
+      color: var(--fg);
+    }
+
+    input::placeholder { color: var(--fg3); }
+
+    /* Workspace Body: 180px Sidebar + Active View */
+    .workspace {
+      display: grid;
+      grid-template-columns: 180px minmax(0, 1fr);
+      min-height: 0;
+    }
+
+    nav.sidebar {
+      background: var(--s1);
+      border-right: 1px solid var(--line);
+      padding: 10px 8px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .nav-list {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .nav-btn {
+      width: 100%;
+      justify-content: space-between;
+      padding: 7px 9px;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--fg2);
+      font-size: 12.5px;
+      font-weight: 500;
+      border-radius: 6px;
+    }
+
+    .nav-btn:hover { background: var(--s2); color: var(--fg); border-color: transparent; }
+    .nav-btn[aria-current="page"] {
+      background: var(--s2);
+      color: var(--fg);
+      border-color: var(--line);
+      box-shadow: inset 2px 0 0 var(--amber);
+    }
+
+    .nav-btn kbd {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      color: var(--fg3);
+      padding: 1px 4px;
+      border: 1px solid var(--line);
+      border-radius: 3px;
+      background: var(--bg);
+    }
+
+    .sidebar-foot {
+      border-top: 1px solid var(--line);
+      padding-top: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .mini-stat {
+      display: flex;
+      justify-content: space-between;
+      font-size: 11px;
+      color: var(--fg3);
+      padding: 0 4px;
+    }
+    .mini-stat strong { color: var(--fg2); font-family: var(--font-mono); font-variant-numeric: tabular-nums; font-weight: 500; }
+
+    /* Views */
+    .view-host {
+      min-width: 0;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .view {
+      display: none;
+      flex: 1;
+      min-height: 0;
+      flex-direction: column;
+    }
+    .view.active { display: flex; }
+
+    /* HOME VIEW (Overview + Live Signal Flow Canvas) */
+    .kpi-grid-4 {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 12px;
+    }
+
+    .home-hero-bar {
+      background: var(--s1);
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .home-flow-wrap {
+      position: relative;
+      width: 100%;
+      height: 248px;
+      background: var(--bg);
+      overflow: hidden;
+    }
+
+    #flow-canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    .flow-legend-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 7px 14px;
+      border-top: 1px solid var(--line);
+      background: var(--s1);
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--fg2);
+      flex-wrap: wrap;
+    }
+
+    .flow-legend-items {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      flex-wrap: wrap;
+    }
+
+    .flow-dot {
+      display: inline-block;
+      width: 7px;
+      height: 7px;
+      border-radius: 2px;
+      margin-right: 5px;
+      vertical-align: middle;
+    }
+
+    .status-matrix {
+      display: flex;
+      flex-direction: column;
+      gap: 0;
+    }
+
+    .matrix-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 7px 0;
+      border-bottom: 1px solid var(--line);
+      font-size: 12px;
+    }
+    .matrix-row:last-child { border-bottom: none; padding-bottom: 0; }
+    .matrix-row:first-child { padding-top: 0; }
+    .matrix-k { color: var(--fg2); }
+    .matrix-v { font-family: var(--font-mono); font-size: 11.5px; color: var(--fg); text-align: right; }
+
+    .feed-list {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      max-height: 210px;
+      overflow-y: auto;
+    }
+
+    .feed-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 6px 8px;
+      border-radius: 5px;
+      border: 1px solid var(--line);
+      background: var(--bg);
+      font-family: var(--font-mono);
+      font-size: 11px;
+    }
+    .feed-item.clickable { cursor: pointer; }
+    .feed-item.clickable:hover { background: var(--s2); border-color: var(--line-hi); }
+
+    .feed-thumb {
+      width: 34px;
+      height: 24px;
+      object-fit: cover;
+      border-radius: 3px;
+      border: 1px solid var(--line-hi);
+      flex-shrink: 0;
+      background: var(--s1);
+    }
+
+    .feed-main {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+      flex: 1;
+    }
+
+    .feed-text {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      color: var(--fg);
+    }
+
+    .ns-tag {
+      display: inline-flex;
+      align-items: center;
+      padding: 1px 5px;
+      border-radius: 4px;
+      font-family: var(--font-mono);
+      font-size: 10px;
+      font-weight: 600;
+      letter-spacing: 0.03em;
+      text-transform: uppercase;
+      border: 1px solid var(--line);
+      color: var(--fg2);
+      background: var(--s1);
+      flex-shrink: 0;
+    }
+    .ns-tag.code { border-color: rgba(167, 139, 250, 0.35); color: var(--violet); background: var(--violet-bg); }
+    .ns-tag.doc { border-color: rgba(245, 165, 36, 0.35); color: var(--amber); background: var(--amber-bg); }
+    .ns-tag.image { border-color: rgba(56, 189, 248, 0.42); color: var(--sky); background: var(--sky-bg); }
+    .ns-tag.delta { border-color: rgba(34, 197, 94, 0.42); color: var(--green); background: var(--green-bg); }
+    .ns-tag.grep { border-color: var(--line-hi); color: var(--fg2); }
+
+    /* VIEW 2: SEARCH (Master-Detail Split) */
+    .search-toolbar {
+      padding: 10px 14px;
+      background: var(--s1);
+      border-bottom: 1px solid var(--line);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .search-bar-row {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .search-bar-row input[type="search"] {
+      flex: 1;
+      font-size: 13px;
+      padding: 7px 11px;
+    }
+
+    .seg {
+      display: inline-flex;
+      background: var(--bg);
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      padding: 2px;
+      flex-shrink: 0;
+    }
+    .seg button {
+      border: none;
+      background: transparent;
+      color: var(--fg3);
+      padding: 3px 7px;
+      font-size: 11px;
+      border-radius: 4px;
+      white-space: nowrap;
+    }
+    .seg button[aria-pressed="true"] { background: var(--s2); color: var(--fg); }
+
+    /* Proportional Stacked Latency Waterfall */
+    .wf-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 11px;
+    }
+
+    .wf-track {
+      flex: 1;
+      height: 8px;
+      border-radius: 4px;
+      background: var(--bg);
+      border: 1px solid var(--line);
+      display: flex;
+      overflow: hidden;
+    }
+
+    .wf-seg { height: 100%; min-width: 0; transition: width 160ms ease; }
+    .wf-seg.ane { background: var(--amber); }
+    .wf-seg.metal { background: var(--violet); }
+    .wf-seg.cpu { background: var(--cpu); }
+
+    .wf-legend {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+      font-size: 11px;
+      color: var(--fg2);
+    }
+    .wf-legend .sw {
+      display: inline-block;
+      width: 7px;
+      height: 7px;
+      border-radius: 2px;
+      margin-right: 4px;
+    }
+
+    .split-pane {
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      position: relative;
+    }
+
+    .results-pane {
+      width: 40%;
+      min-width: 260px;
+      max-width: 70%;
+      border-right: 1px solid var(--line);
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+      background: var(--bg);
+    }
+
+    .pane-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 7px 12px;
+      border-bottom: 1px solid var(--line);
+      background: var(--s1);
+      font-size: 11px;
+      color: var(--fg3);
+    }
+
+    .results-list {
+      flex: 1;
+      overflow-y: auto;
+      padding: 6px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .hit-row {
+      padding: 8px 10px;
+      border-radius: 6px;
+      border: 1px solid transparent;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      background: transparent;
+    }
+    .hit-row:hover { background: var(--s1); }
+    .hit-row[aria-selected="true"] {
+      background: var(--s2);
+      border-color: var(--line);
+      box-shadow: inset 2px 0 0 var(--amber);
+    }
+
+    .hit-row-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .hit-file-wrap {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      min-width: 0;
+      flex: 1;
+    }
+
+    .hit-file {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--fg);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .hit-file .rdim { color: var(--fg3); margin-right: 4px; }
+
+    .hit-scores {
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+      font-size: 11px;
+      color: var(--fg2);
+      white-space: nowrap;
+    }
+    .hit-scores .hi { color: var(--amber); }
+
+    .hit-snip {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--fg3);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .splitter {
+      width: 5px;
+      cursor: col-resize;
+      background: transparent;
+      flex-shrink: 0;
+      margin-left: -3px;
+      z-index: 5;
+    }
+    .splitter:hover, .splitter.dragging { background: rgba(245, 165, 36, 0.35); }
+
+    /* Code & Image Inspector (60% Right Pane) */
+    .inspector-pane {
+      flex: 1;
+      min-width: 0;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      background: var(--bg);
+    }
+
+    .insp-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 7px 14px;
+      background: var(--s1);
+      border-bottom: 1px solid var(--line);
+      min-height: 36px;
+    }
+
+    .crumbs {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: var(--fg);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .crumbs .root-dim { color: var(--fg3); }
+    .crumbs .lines-dim { color: var(--fg2); margin-left: 8px; font-size: 11px; }
+
+    .insp-actions { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+
+    .insp-body {
+      flex: 1;
+      overflow: auto;
+      padding: 8px 0;
+      font-family: var(--font-mono);
+      font-size: 12.5px;
+      line-height: 1.55;
+      tab-size: 4;
+    }
+
+    .img-preview-wrap {
+      padding: 16px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      align-items: center;
+    }
+
+    .img-frame {
+      width: 100%;
+      background: var(--s1);
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      padding: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 220px;
+    }
+
+    .img-frame img {
+      max-width: 100%;
+      max-height: 58vh;
+      object-fit: contain;
+      border-radius: 4px;
+      display: block;
+    }
+
+    .img-meta-grid {
+      width: 100%;
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 8px;
+    }
+
+    .img-meta-card {
+      background: var(--s1);
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      padding: 8px 10px;
+    }
+    .img-meta-val {
+      font-family: var(--font-mono);
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--fg);
+      margin-top: 3px;
+    }
+
+    .code-line {
+      display: flex;
+      padding: 0 14px 0 0;
+      white-space: pre;
+      min-width: max-content;
+    }
+    .code-line.matched {
+      background: var(--amber-tint);
+      box-shadow: inset 2px 0 0 var(--amber);
+    }
+    .code-gutter {
+      width: 54px;
+      padding-right: 12px;
+      text-align: right;
+      color: var(--fg3);
+      user-select: none;
+      flex-shrink: 0;
+      font-variant-numeric: tabular-nums;
+    }
+    .code-line.matched .code-gutter { color: var(--amber); }
+    .code-text { color: var(--fg); }
+    .code-text mark {
+      background: rgba(245, 165, 36, 0.28);
+      color: var(--fg);
+      border-radius: 2px;
+      padding: 0 1px;
+    }
+
+    .expand-bar {
+      padding: 5px 14px;
+      border-top: 1px solid var(--line);
+      border-bottom: 1px solid var(--line);
+      background: var(--s1);
+      display: flex;
+      justify-content: center;
+    }
+    .expand-bar[hidden] { display: none; }
+
+    .empty-pane {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      color: var(--fg3);
+      padding: 24px;
+      text-align: center;
+    }
+
+    .chip-row { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
+
+    /* Scrollable Panel Views (Home, Indexes, Performance, Automation) */
+    .panel-scroll {
+      flex: 1;
+      overflow-y: auto;
+      padding: 16px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .panel-scroll > * {
+      flex-shrink: 0;
+    }
+
+    .section-box {
+      background: var(--s1);
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      overflow: hidden;
+    }
+
+    .section-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 9px 14px;
+      border-bottom: 1px solid var(--line);
+    }
+
+    .section-head h2 {
+      margin: 0;
+      font-size: 11.5px;
+      font-weight: 600;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      color: var(--fg2);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      min-width: 0;
+    }
+
+    .section-body { padding: 12px 14px; }
+
+    /* Indexes Table */
+    table.idx-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12px;
+    }
+    table.idx-table th {
+      text-align: left;
+      padding: 8px 12px;
+      font-size: 11px;
+      font-weight: 500;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--fg3);
+      border-bottom: 1px solid var(--line);
+      background: var(--bg);
+    }
+    table.idx-table th.r, table.idx-table td.r { text-align: right; }
+    table.idx-table td {
+      padding: 9px 12px;
+      border-bottom: 1px solid var(--line);
+      vertical-align: middle;
+    }
+    table.idx-table td:first-child,
+    table.idx-table td:nth-child(6) {
+      white-space: nowrap;
+    }
+    table.idx-table tr:last-child td { border-bottom: none; }
+    table.idx-table tr:hover td { background: var(--s2); }
+
+    .fresh-bar {
+      width: 84px;
+      height: 6px;
+      border-radius: 3px;
+      background: var(--bg);
+      border: 1px solid var(--line);
+      overflow: hidden;
+      display: inline-flex;
+      vertical-align: middle;
+      margin-right: 6px;
+    }
+    .fresh-bar .ok-seg { background: var(--green); height: 100%; }
+    .fresh-bar .tomb-seg { background: var(--amber); height: 100%; }
+
+    /* Native accessible <progress> for strictly monotonic indexing stage progress */
+    progress.idx-progress {
+      appearance: none;
+      border: 1px solid var(--line);
+      overflow: clip;
+      width: 96px;
+      height: 7px;
+      border-radius: 1e5px;
+      background: var(--bg);
+      vertical-align: middle;
+      margin-right: 6px;
+      container-type: inline-size;
+      --progress-bar-fill: var(--amber);
+      --progress-bar-indeterminate-size: 32%;
+      --progress-bar-indeterminate-animation-duration: 1.4s;
+    }
+    progress.idx-progress.turbo {
+      --progress-bar-fill: var(--violet);
+      border-color: rgba(167, 139, 250, 0.45);
+    }
+    @media (prefers-reduced-motion: reduce) {
+      progress.idx-progress {
+        --progress-bar-indeterminate-animation-duration: 10s;
+      }
+    }
+    progress.idx-progress::-webkit-progress-bar {
+      background: transparent;
+    }
+    progress.idx-progress::-webkit-progress-value {
+      background: var(--progress-bar-fill);
+      border-radius: 1e5px;
+      transition: inline-size 0.3s;
+      animation: var(--progress-bar-animation, revert-rule);
+    }
+    progress.idx-progress::-moz-progress-bar {
+      background: var(--progress-bar-fill);
+      border-radius: 1e5px;
+      transition: inline-size 0.3s;
+      animation: var(--progress-bar-animation, revert-rule);
+    }
+    progress.idx-progress:indeterminate {
+      --progress-bar-animation: progress-bar-indeterminate var(--progress-bar-indeterminate-animation-duration) infinite linear;
+    }
+    @keyframes progress-bar-indeterminate {
+      from, to {
+        inline-size: var(--progress-bar-indeterminate-size);
+        margin-right: auto;
+      }
+      from { translate: -100%; }
+      to { translate: 100cqi; }
+    }
+
+    /* Native <input type="checkbox" switch> with zero-dependency Chromium/Firefox pill fallback */
+    .turbo-toggle {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 3px 9px;
+      border-radius: 6px;
+      border: 1px solid var(--line-hi);
+      background: var(--bg);
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--fg2);
+      cursor: pointer;
+      user-select: none;
+      white-space: nowrap;
+    }
+    .turbo-toggle:has(input:checked) {
+      border-color: rgba(167, 139, 250, 0.55);
+      background: var(--violet-bg);
+      color: var(--fg);
+    }
+    input[type="checkbox"][switch] {
+      accent-color: var(--violet);
+      margin: 0;
+      cursor: pointer;
+    }
+    input[type="checkbox"][switch]:focus-visible {
+      outline: 2px solid var(--violet);
+      outline-offset: 2px;
+    }
+    input[type="checkbox"][switch].switch-fallback {
+      appearance: none;
+      position: relative;
+      width: 28px;
+      height: 16px;
+      border-radius: 999px;
+      background: var(--s3);
+      border: 1px solid var(--line-hi);
+      transition: background-color 140ms ease, border-color 140ms ease;
+      flex-shrink: 0;
+    }
+    input[type="checkbox"][switch].switch-fallback::after {
+      content: "";
+      position: absolute;
+      top: 1px;
+      left: 1px;
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      background: var(--fg2);
+      transition: transform 140ms ease, background-color 140ms ease;
+    }
+    input[type="checkbox"][switch].switch-fallback:checked {
+      background: var(--violet);
+      border-color: var(--violet);
+    }
+    input[type="checkbox"][switch].switch-fallback:checked::after {
+      transform: translateX(12px);
+      background: #0b0b0c;
+    }
+
+    /* KPI Strip */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 12px;
+    }
+    .kpi-card {
+      background: var(--s1);
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      padding: 11px 14px;
+    }
+    .kpi-val {
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+      font-size: 20px;
+      font-weight: 600;
+      color: var(--fg);
+      margin-top: 4px;
+    }
+    .kpi-sub { font-size: 11px; color: var(--fg3); margin-top: 2px; font-family: var(--font-mono); }
+
+    .hist-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      max-height: 220px;
+      overflow-y: auto;
+    }
+    .hist-row {
+      display: grid;
+      grid-template-columns: minmax(140px, 1.2fr) minmax(120px, 2fr) 72px;
+      gap: 10px;
+      align-items: center;
+      font-family: var(--font-mono);
+      font-size: 11px;
+    }
+    .hist-q { color: var(--fg2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+    .two-col {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 14px;
+    }
+    @media (max-width: 1060px) {
+      .kpi-grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    @media (max-width: 900px) {
+      .workspace { grid-template-columns: 1fr; }
+      nav.sidebar { display: none; }
+      .two-col, .kpi-grid, .kpi-grid-4, .img-meta-grid { grid-template-columns: 1fr; }
+    }
+
+    .form-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    .code-box {
+      margin: 0;
+      padding: 10px 12px;
+      border-radius: 6px;
+      background: var(--bg);
+      border: 1px solid var(--line);
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      color: var(--fg);
+      overflow-x: auto;
+      white-space: pre;
+    }
+
+    /* Footer Shortcut Bar */
+    footer.statusbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 14px;
+      background: var(--s1);
+      border-top: 1px solid var(--line);
+      font-size: 11px;
+      color: var(--fg3);
+    }
+
+    .kbd-hints { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+    .kbd-hints kbd {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      padding: 1px 4px;
+      border-radius: 3px;
+      border: 1px solid var(--line-hi);
+      background: var(--bg);
+      color: var(--fg2);
+      margin-right: 3px;
+    }
+
+    .toast {
+      position: fixed;
+      right: 16px;
+      bottom: 36px;
+      z-index: 40;
+      padding: 8px 12px;
+      border-radius: 6px;
+      background: var(--s2);
+      border: 1px solid var(--amber);
+      color: var(--fg);
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      opacity: 0;
+      pointer-events: none;
+      transform: translateY(6px);
+      transition: opacity 130ms ease, transform 130ms ease;
+    }
+    .toast.show { opacity: 1; transform: translateY(0); }
+    .toast.err { border-color: var(--red); color: var(--red); }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <!-- 44px Precision Top Bar -->
+    <header class="topbar">
+      <div class="brand-group">
+        <span class="wordmark" id="brand-home" title="Go to Home overview"><span class="sq" aria-hidden="true"></span>ane-semantic</span>
+        <span class="ver" id="top-ver">v0.6.4</span>
+        <label class="visually-hidden" for="global-scope">Active workspace scope</label>
+        <select id="global-scope" title="Filter workspace scope">
+          <option value="all">All Workspaces</option>
+        </select>
+      </div>
+
+      <div class="top-status" aria-live="polite">
+        <span id="pill-ane" class="status-pill"><span class="dot"></span><span>ANE: …</span></span>
+        <span id="pill-gpu" class="status-pill unknown" title="Unconfirmed until the isolated worker boots and reports"><span class="dot"></span><span>GPU: unknown</span></span>
+        <span id="pill-metal" class="status-pill violet"><span class="dot"></span><span>Metal char4</span></span>
+        <span id="pill-vision" class="status-pill"><span class="dot"></span><span>Vision: …</span></span>
+        <span id="pill-rss" class="status-pill"><span class="dot"></span><span>RSS: lazy</span></span>
+        <button type="button" id="btn-top-sync" class="xs">Sync All</button>
+      </div>
+    </header>
+
+    <!-- Main Workspace: 180px Left Sidebar + 5 Views -->
+    <div class="workspace">
+      <nav class="sidebar" aria-label="Control plane sections">
+        <div class="nav-list">
+          <button type="button" class="nav-btn" data-view="home" aria-current="page">
+            <span>Home</span><kbd>1</kbd>
+          </button>
+          <button type="button" class="nav-btn" data-view="search">
+            <span>Search</span><kbd>2</kbd>
+          </button>
+          <button type="button" class="nav-btn" data-view="indexes">
+            <span>Indexes</span><kbd>3</kbd>
+          </button>
+          <button type="button" class="nav-btn" data-view="performance">
+            <span>Performance</span><kbd>4</kbd>
+          </button>
+          <button type="button" class="nav-btn" data-view="automation">
+            <span>Automation &amp; MCP</span><kbd>5</kbd>
+          </button>
+        </div>
+
+        <div class="sidebar-foot">
+          <div class="mini-stat"><span>Workspaces</span><strong id="sb-roots">0</strong></div>
+          <div class="mini-stat"><span>Code / Doc</span><strong id="sb-cd">0 / 0</strong></div>
+          <div class="mini-stat"><span>Images</span><strong id="sb-img">0</strong></div>
+          <div class="mini-stat"><span>C99 BM25</span><strong id="sb-c99">—</strong></div>
+          <div class="mini-stat"><span>Nightly</span><strong id="sb-sched">OFF</strong></div>
+        </div>
+      </nav>
+
+      <main class="view-host">
+        <!-- VIEW 1: HOME (Health, Top-Level Stats, Live Apple Silicon Signal Flow) -->
+        <section id="view-home" class="view active" aria-label="System overview">
+          <div class="panel-scroll scroller">
+            <!-- Quick Multimodal Search Strip -->
+            <div class="home-hero-bar">
+              <form id="home-search-form" class="search-bar-row">
+                <label for="home-query-input" class="visually-hidden">Quick multimodal search</label>
+                <input id="home-query-input" type="search" placeholder="Search code, docs &amp; images live on Apple Neural Engine…" autocomplete="off" required>
+                <label class="visually-hidden" for="home-ns-select">Namespace</label>
+                <select id="home-ns-select" title="Filter modality">
+                  <option value="all">All Modalities</option>
+                  <option value="code">Code</option>
+                  <option value="doc">Docs</option>
+                  <option value="image">Images</option>
+                </select>
+                <button type="submit" id="btn-home-search" class="primary">Run Live Search</button>
+              </form>
+            </div>
+
+            <!-- 4 Top-Level Status Cards -->
+            <div class="kpi-grid-4">
+              <div class="kpi-card">
+                <div class="label">Engine Status</div>
+                <div class="kpi-val" id="home-status-val" style="color:var(--green);">Ready</div>
+                <div class="kpi-sub" id="home-status-sub">ANE CPU_AND_NE · GPU unknown</div>
+              </div>
+              <div class="kpi-card">
+                <div class="label">Indexed Corpus</div>
+                <div class="kpi-val" id="home-corpus-val">0</div>
+                <div class="kpi-sub" id="home-corpus-sub">0 code · 0 doc · 0 img</div>
+              </div>
+              <div class="kpi-card">
+                <div class="label">Memory / Disk</div>
+                <div class="kpi-val" id="home-mem-val">0 B</div>
+                <div class="kpi-sub" id="home-mem-sub">0 B on SSD · 0 roots</div>
+              </div>
+              <div class="kpi-card">
+                <div class="label">Query Latency (p50)</div>
+                <div class="kpi-val" id="home-p50-val">—</div>
+                <div class="kpi-sub" id="home-p50-sub">Run a query to measure</div>
+              </div>
+            </div>
+
+            <!-- Live Active Search & Silicon Signal Flow Visualizer -->
+            <div class="section-box">
+              <div class="section-head">
+                <div style="display:flex; align-items:center; gap:10px; min-width:0;">
+                  <h2>Live Apple Silicon Signal Flow</h2>
+                  <span id="flow-badge" class="status-pill ok"><span class="dot"></span><span>Idle · Watching</span></span>
+                </div>
+                <div class="form-row">
+                  <button type="button" id="btn-flow-replay" class="xs ghost" disabled>Replay Last</button>
+                  <button type="button" id="btn-flow-probe" class="xs">Live Probe</button>
+                  <button type="button" id="btn-flow-open-search" class="xs">Full Search →</button>
+                </div>
+              </div>
+              <div class="home-flow-wrap">
+                <canvas id="flow-canvas" aria-label="Live signal flow across Query, Apple Neural Engine, Metal char4 galleries, C99 BM25, and ranked results"></canvas>
+              </div>
+              <div class="flow-legend-bar">
+                <div class="flow-legend-items">
+                  <span><span class="flow-dot" style="background:var(--amber)"></span>ANE Text Encode</span>
+                  <span><span class="flow-dot" style="background:var(--violet)"></span>Metal char4 Code/Doc</span>
+                  <span><span class="flow-dot" style="background:var(--sky)"></span>Metal char4 Images</span>
+                  <span><span class="flow-dot" style="background:var(--cpu)"></span>C99 BM25</span>
+                  <span><span class="flow-dot" style="background:var(--green)"></span>768D RRF Output</span>
+                </div>
+                <span id="flow-last-meta" style="color:var(--fg3);">No active query yet</span>
+              </div>
+            </div>
+
+            <!-- Bottom Two-Column: Live Matches / Feed + Hardware Status Matrix -->
+            <div class="two-col">
+              <div class="section-box">
+                <div class="section-head">
+                  <h2 id="home-feed-title">Recent Engine Activity</h2>
+                  <span class="num" style="font-size:11px; color:var(--fg3);" id="home-feed-sub">0 ops</span>
+                </div>
+                <div class="section-body">
+                  <div id="home-feed" class="feed-list scroller">
+                    <div style="color:var(--fg3); font-size:12px;">Search above or click <strong>Live Probe</strong> to watch real ANE + Metal retrieval signals flow across the chip.</div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="section-box">
+                <div class="section-head">
+                  <h2>Compute Policy &amp; Health</h2>
+                  <div class="seg" role="group" aria-label="Compute resource policy">
+                    <button type="button" class="pol-btn" data-policy="ane_first" aria-pressed="true" title="ANE-first queries with polite bounded Metal/Vision bursts (never hoards GPU RAM)">ANE-First</button>
+                    <button type="button" class="pol-btn" data-policy="balanced" aria-pressed="false" title="Allow cooperative ANE + CPU + GPU scheduling with bounded cache cap">Elastic</button>
+                    <button type="button" class="pol-btn" data-policy="ane_strict" aria-pressed="false" title="Strict zero-GPU lock (CPU_AND_NE + CPU INT8 gallery + CPU vision)">Zero-GPU</button>
+                  </div>
+                </div>
+                <div class="section-body">
+                  <div class="status-matrix" id="home-matrix">
+                    <div class="matrix-row"><span class="matrix-k">Core ML Compute</span><span class="matrix-v" id="mx-ane">—</span></div>
+                    <div class="matrix-row"><span class="matrix-k">CPU / GPU Budget</span><span class="matrix-v" id="mx-gpu">polite (lazy)</span></div>
+                    <div class="matrix-row">
+                      <span class="matrix-k">Bulk Index Turbo</span>
+                      <span class="matrix-v" style="display:inline-flex; align-items:center; gap:8px;">
+                        <span id="mx-turbo-info" style="color:var(--fg3);">ANE only</span>
+                        <label class="turbo-toggle" title="Unlocks full Apple Silicon (MLX Metal GPU ~1,000 chunks/s) for bulk indexing while keeping ANE free for 4ms queries; evicts GPU RAM to 0 MiB when done">
+                          <input id="home-turbo-switch" type="checkbox" switch>
+                          <span>Turbo</span>
+                        </label>
+                      </span>
+                    </div>
+                    <div class="matrix-row">
+                      <span class="matrix-k">Live Watch</span>
+                      <span class="matrix-v" style="display:inline-flex; align-items:center; gap:8px;">
+                        <span id="mx-watch-info" style="color:var(--fg3);">initializing…</span>
+                        <label class="turbo-toggle" title="Apply live SQLite index deltas via FSEvents, inotify or polling">
+                          <input id="home-watch-switch" type="checkbox" switch>
+                          <span>Live</span>
+                        </label>
+                      </span>
+                    </div>
+                    <div class="matrix-row"><span class="matrix-k">Vector Gallery</span><span class="matrix-v" id="mx-metal">—</span></div>
+                    <div class="matrix-row"><span class="matrix-k">Multimodal Image Tower</span><span class="matrix-v" id="mx-vision">—</span></div>
+                    <div class="matrix-row"><span class="matrix-k">Lexical Retrieval</span><span class="matrix-v" id="mx-bm25">—</span></div>
+                    <div class="matrix-row"><span class="matrix-k">Nightly Maintenance</span><span class="matrix-v" id="mx-sched">—</span></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- VIEW 2: SEARCH (Master-Detail 40 / 60 Split + Inline Image Preview) -->
+        <section id="view-search" class="view" aria-label="Search workspace">
+          <div class="search-toolbar">
+            <form id="search-form" class="search-bar-row">
+              <label for="query-input" class="visually-hidden">Search query</label>
+              <input id="query-input" type="search" placeholder="Search code, docs, images, or regex across all workspaces…" autocomplete="off" required>
+
+              <div class="seg" role="group" aria-label="Search mode">
+                <button type="button" id="mode-semantic" aria-pressed="true">Hybrid</button>
+                <button type="button" id="mode-grep" aria-pressed="false">Grep</button>
+              </div>
+
+              <label class="visually-hidden" for="ns-select">Namespace</label>
+              <select id="ns-select" title="Modality filter">
+                <option value="all">All (Code + Docs + Img)</option>
+                <option value="code">Code</option>
+                <option value="doc">Docs</option>
+                <option value="image">Images</option>
+              </select>
+
+              <label class="visually-hidden" for="k-select">Top K</label>
+              <select id="k-select" title="Result count">
+                <option value="8" selected>Top 8</option>
+                <option value="16">Top 16</option>
+                <option value="25">Top 25</option>
+              </select>
+
+              <button type="submit" id="btn-search" class="primary">Search</button>
+            </form>
+
+            <!-- Proportional Horizontal Stacked Latency Waterfall -->
+            <div class="wf-row" aria-label="Query latency waterfall">
+              <div class="wf-track" id="wf-track" title="Proportional chip latency breakdown">
+                <div class="wf-seg ane" id="wf-ane" style="width:0%"></div>
+                <div class="wf-seg metal" id="wf-metal" style="width:0%"></div>
+                <div class="wf-seg cpu" id="wf-cpu" style="width:0%"></div>
+              </div>
+              <button type="button" id="btn-wf-scale" class="xs ghost" title="Toggle fixed 25ms vs relative waterfall axis">Relative</button>
+              <div class="wf-legend" id="wf-legend">
+                <span><span class="sw" style="background:var(--amber)"></span>ANE <span id="t-ane">—</span></span>
+                <span><span class="sw" style="background:var(--violet)"></span>Metal <span id="t-metal">—</span></span>
+                <span><span class="sw" style="background:var(--cpu)"></span>CPU <span id="t-cpu">—</span></span>
+                <span>Total <strong id="t-total" style="color:var(--fg)">—</strong></span>
+              </div>
+            </div>
+          </div>
+
+          <div class="split-pane" id="split-pane">
+            <div class="results-pane" id="results-pane">
+              <div class="pane-head">
+                <span id="results-count">0 matches</span>
+                <span class="num" id="results-backend">idle</span>
+              </div>
+              <div id="results-list" class="results-list scroller" role="listbox" aria-label="Search results">
+                <div class="empty-pane">
+                  <div>Press <kbd>/</kbd> or click a starter query to inspect live ANE + Metal multimodal retrieval.</div>
+                  <div class="chip-row">
+                    <button type="button" class="xs quick-q" data-q="8-lane Metal SIMD char4 cosine kernel" data-ns="all">Metal char4 SIMD</button>
+                    <button type="button" class="xs quick-q" data-q="overnight launchd maintenance AC power" data-ns="all">Overnight launchd</button>
+                    <button type="button" class="xs quick-q" data-q="Mac Mini 16GB unified memory architecture diagram" data-ns="image">Images: Mac Mini</button>
+                    <button type="button" class="xs quick-q" data-q="zero GPU contention sidecar neural engine diagram" data-ns="image">Images: ANE Sidecar</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="splitter" id="splitter" role="separator" aria-orientation="vertical" aria-label="Resize results and inspector"></div>
+
+            <div class="inspector-pane" aria-label="Source and image inspector">
+              <div class="insp-head">
+                <div class="crumbs" id="insp-crumbs"><span class="root-dim">Select a hit to inspect source or image</span></div>
+                <div class="insp-actions">
+                  <button type="button" id="btn-copy-path" class="xs" disabled>Copy path:line</button>
+                  <button type="button" id="btn-copy-code" class="xs" disabled>Copy code</button>
+                </div>
+              </div>
+              <div id="insp-expand-top" class="expand-bar" hidden>
+                <button type="button" id="btn-more-above" class="xs ghost">▲ 20 more lines</button>
+              </div>
+              <div id="insp-body" class="insp-body scroller">
+                <div class="empty-pane">
+                  <div>Select any search result (<kbd>j</kbd>/<kbd>k</kbd> + <kbd>Enter</kbd>) to inspect matched source lines or full inline image previews.</div>
+                </div>
+              </div>
+              <div id="insp-expand-bottom" class="expand-bar" hidden>
+                <button type="button" id="btn-more-below" class="xs ghost">▼ 20 more lines</button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- VIEW 3: INDEXES (Dense Data Table + Add Root / --home) -->
+        <section id="view-indexes" class="view" aria-label="Workspace indexes">
+          <div class="panel-scroll scroller">
+            <div class="section-box">
+              <div class="section-head">
+                <h2>Indexed Workspaces &amp; Freshness</h2>
+                <div class="form-row">
+                  <label class="turbo-toggle" id="idx-turbo-pill" title="Opt-in Full-Silicon Turbo bulk indexing (MLX Metal GPU ~1,000 chunks/s; evicts GPU to 0 MiB when done; keeps ANE free for live searches)">
+                    <input id="idx-turbo-switch" type="checkbox" switch>
+                    <span id="idx-turbo-lbl">Turbo GPU: OFF</span>
+                  </label>
+                  <button type="button" id="btn-idx-refresh" class="xs">Refresh</button>
+                  <button type="button" id="btn-idx-sync-all" class="xs primary">Sync All</button>
+                </div>
+              </div>
+              <div style="overflow-x:auto;">
+                <table class="idx-table">
+                  <thead>
+                    <tr>
+                      <th>Root</th>
+                      <th>Path</th>
+                      <th class="r">Items (Code / Doc / Img)</th>
+                      <th class="r">INT8 Est. (260 B/row) / Disk</th>
+                      <th>Last Sync</th>
+                      <th>Freshness</th>
+                      <th class="r">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody id="idx-tbody"></tbody>
+                </table>
+              </div>
+            </div>
+
+            <div class="section-box">
+              <div class="section-head">
+                <h2>Register Workspace Root</h2>
+                <button type="button" id="btn-add-home" class="xs" title="Register ~ skipping ~/Library, media, SF_DATALESS iCloud stubs, and .ssh/.aws/.env">+ Enable --home Mode</button>
+              </div>
+              <div class="section-body">
+                <form id="add-root-form" class="form-row">
+                  <label for="root-path-input" class="visually-hidden">Directory path</label>
+                  <input id="root-path-input" type="text" placeholder="/path/to/repo or ~/Documents/notes" style="flex:2; min-width:220px;" required>
+                  <label for="root-alias-input" class="visually-hidden">Optional alias</label>
+                  <input id="root-alias-input" type="text" placeholder="Optional alias" style="flex:1; min-width:120px;">
+                  <button type="submit" id="btn-add-root" class="primary">Add Folder</button>
+                </form>
+                <p style="margin:8px 0 0; font-size:11px; color:var(--fg3);">
+                  Automatically indexes code, docs, and local images (<code>.png</code>, <code>.jpg</code>, <code>.webp</code> ≥ 64px) into one shared 256D/768D vector space while skipping <code>.git</code>, <code>node_modules</code>, <code>.venv</code>, macOS <code>SF_DATALESS</code> iCloud stubs, and hard-blocking <code>.ssh</code>, <code>.aws</code>, <code>.env</code>, <code>*.pem</code>, <code>*.key</code>.
+                </p>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- VIEW 4: PERFORMANCE (KPIs, Query Waterfall History, Live Silicon Bench) -->
+        <section id="view-performance" class="view" aria-label="Performance and telemetry">
+          <div class="panel-scroll scroller">
+            <div class="kpi-grid">
+              <div class="kpi-card">
+                <div class="label">Query Latency (p50 / p95)</div>
+                <div class="kpi-val" id="kpi-p50">—</div>
+                <div class="kpi-sub" id="kpi-p95">No queries recorded yet</div>
+              </div>
+              <div class="kpi-card">
+                <div class="label">Active Items Indexed</div>
+                <div class="kpi-val" id="kpi-chunks">0</div>
+                <div class="kpi-sub" id="kpi-roots-sub">0 roots configured</div>
+              </div>
+              <div class="kpi-card">
+                <div class="label">INT8 Est. (260 B/row) / Disk</div>
+                <div class="kpi-val" id="kpi-mem">0 B</div>
+                <div class="kpi-sub" id="kpi-disk">0 B on SSD</div>
+              </div>
+            </div>
+
+            <div class="two-col">
+              <div class="section-box">
+                <div class="section-head">
+                  <h2>Recent Query Waterfalls</h2>
+                  <span class="num" style="font-size:11px; color:var(--fg3);" id="perf-total-ops">0 ops</span>
+                </div>
+                <div class="section-body">
+                  <div class="hist-list scroller" id="perf-hist">
+                    <div style="color:var(--fg3); font-size:12px;">Run searches in Home or Search to populate chip-segmented latency bars.</div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="section-box">
+                <div class="section-head">
+                  <h2>Hot Workspaces &amp; Silicon</h2>
+                  <span class="num" style="font-size:11px; color:var(--fg3);" id="perf-artifacts">—</span>
+                </div>
+                <div class="section-body">
+                  <div id="hot-roots" style="display:flex; flex-direction:column; gap:6px; font-family:var(--font-mono); font-size:11.5px; color:var(--fg2);">
+                    No workspace query traffic yet.
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="section-box">
+              <div class="section-head">
+                <h2>Live Apple Silicon Benchmark (Metal char4 INT8 + Core ML ANE)</h2>
+                <div class="form-row">
+                  <label for="bench-rows-select" class="visually-hidden">Benchmark rows</label>
+                  <select id="bench-rows-select">
+                    <option value="100000" selected>100,000 × 256D</option>
+                    <option value="1000000">1,000,000 × 256D</option>
+                  </select>
+                  <button type="button" id="btn-run-bench" class="primary">Run Benchmark</button>
+                </div>
+              </div>
+              <div class="section-body">
+                <pre class="code-box" id="bench-output">Click Run Benchmark to measure exact Metal char4 INT8 throughput (0.0 CPU diff) and isolated Core ML ANE latency on this Mac.</pre>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- VIEW 5: AUTOMATION & MCP -->
+        <section id="view-automation" class="view" aria-label="Automation, tuning, and MCP configuration">
+          <div class="panel-scroll scroller">
+            <div class="two-col">
+              <div class="section-box">
+                <div class="section-head">
+                  <h2>Overnight Maintenance</h2>
+                  <button type="button" id="btn-maintain-now" class="xs">Maintain Now</button>
+                </div>
+                <div class="section-body" style="display:flex; flex-direction:column; gap:10px;">
+                  <form id="sched-form" class="form-row">
+                    <label class="label" for="sched-hour">Hour</label>
+                    <input id="sched-hour" type="number" min="0" max="23" value="3" style="width:62px;">
+                    <label class="label" for="sched-min">Min</label>
+                    <input id="sched-min" type="number" min="0" max="59" value="0" style="width:62px;">
+                    <button type="submit" class="primary">Save Schedule</button>
+                    <button type="button" id="btn-sched-remove" class="danger">Disable</button>
+                  </form>
+                  <div style="font-size:11.5px; color:var(--fg3);">
+                    Scheduled nightly runs execute at <code>Nice=15</code>, <code>LowPriorityIO</code> on AC power only. Manual <strong>Maintain Now</strong> runs immediately even on battery.
+                  </div>
+                  <pre class="code-box" id="last-maint-box">No maintenance report recorded yet.</pre>
+                </div>
+              </div>
+
+              <div class="section-box">
+                <div class="section-head">
+                  <h2>Runtime Tuning &amp; Config Paths</h2>
+                </div>
+                <div class="section-body" style="display:flex; flex-direction:column; gap:10px;">
+                  <form id="tuning-form" class="form-row">
+                    <span style="display:inline-flex; align-items:center; gap:6px;">
+                      <label class="label" for="tune-policy">Policy</label>
+                      <select id="tune-policy">
+                        <option value="ane_first">ANE-First (Polite)</option>
+                        <option value="balanced">Elastic (ANE+CPU+GPU)</option>
+                        <option value="ane_strict">Zero-GPU Lock</option>
+                      </select>
+                    </span>
+                    <span style="display:inline-flex; align-items:center; gap:6px;">
+                      <label class="label" for="tune-gpucap">GPU Cap (MiB)</label>
+                      <input id="tune-gpucap" type="number" min="32" max="2048" value="256" style="width:72px;">
+                    </span>
+                    <span style="display:inline-flex; align-items:center; gap:6px;">
+                      <label class="label" for="tune-imgmb" title="Skip images larger than N MB (0 = skip all images)">Max Image (MB)</label>
+                      <input id="tune-imgmb" type="number" min="0" max="50" value="10" style="width:58px;">
+                    </span>
+                    <span style="display:inline-flex; align-items:center; gap:6px;">
+                      <label class="label" for="tune-compact">Auto-Compact %</label>
+                      <input id="tune-compact" type="number" min="5" max="50" value="15" style="width:64px;">
+                    </span>
+                    <span style="display:inline-flex; align-items:center; gap:6px;">
+                      <label class="label" for="tune-lru">Warm LRU Roots</label>
+                      <input id="tune-lru" type="number" min="1" max="64" value="16" style="width:64px;">
+                    </span>
+                    <span style="display:inline-flex; align-items:center; gap:6px;">
+                      <label class="label" for="tune-debounce" title="Seconds to coalesce file edits before applying index deltas">Debounce (s)</label>
+                      <input id="tune-debounce" type="number" min="1" max="300" value="15" style="width:60px;">
+                    </span>
+                    <label class="turbo-toggle" title="Allow bulk indexing to use full Metal GPU (~1,000 chunks/s) then evict to 0 MiB">
+                      <input id="tune-turbo" type="checkbox" switch>
+                      <span>Turbo Index</span>
+                    </label>
+                    <label class="turbo-toggle" title="Keep indexes up to date with live file events">
+                      <input id="tune-watch" type="checkbox" switch>
+                      <span>Live Watch</span>
+                    </label>
+                    <button type="submit" class="primary">Save</button>
+                  </form>
+                  <pre class="code-box" id="config-paths-box">Loading config paths…</pre>
+                </div>
+              </div>
+            </div>
+
+            <div class="section-box">
+              <div class="section-head">
+                <h2>Universal MCP Client Configuration</h2>
+                <div class="form-row">
+                  <div class="seg" role="group" aria-label="MCP client snippet">
+                    <button type="button" class="mcp-tab" data-client="claude" aria-pressed="true">Claude Code</button>
+                    <button type="button" class="mcp-tab" data-client="codex" aria-pressed="false">Codex (TOML)</button>
+                    <button type="button" class="mcp-tab" data-client="antigravity" aria-pressed="false">Antigravity</button>
+                  </div>
+                  <button type="button" id="btn-copy-mcp" class="xs primary">Copy</button>
+                </div>
+              </div>
+              <div class="section-body">
+                <pre class="code-box" id="mcp-snippet"></pre>
+              </div>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <!-- Bottom Keyboard Hint Bar -->
+    <footer class="statusbar">
+      <div class="kbd-hints">
+        <span><kbd>/</kbd> / <kbd>⌘K</kbd> Search</span>
+        <span><kbd>j</kbd><kbd>k</kbd> Navigate hits</span>
+        <span><kbd>Enter</kbd> Inspect</span>
+        <span><kbd>⌘↵</kbd> Copy path</span>
+        <span><kbd>1</kbd>–<kbd>5</kbd> Switch view</span>
+        <span><kbd>Esc</kbd> Back to query</span>
+      </div>
+      <span class="num" id="foot-sync">Ready</span>
+    </footer>
+  </div>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script>
+    (() => {
+      const TOKEN = document.querySelector('meta[name="ane-token"]')?.content || "";
+      const REDUCED_MOTION = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      const MCP_SNIPPETS = {
+        claude: JSON.stringify({
+          mcpServers: {
+            "ane-semantic": {
+              type: "stdio",
+              command: "ane-semantic",
+              args: ["mcp", "--backend", "auto"],
+            },
+          },
+        }, null, 2),
+        codex: `[mcp_servers.ane-semantic]\ncommand = "ane-semantic"\nargs = ["mcp", "--backend", "auto"]\nstartup_timeout_sec = 20.0\ntool_timeout_sec = 120.0`,
+        antigravity: JSON.stringify({
+          mcpServers: {
+            "ane-semantic": {
+              command: "ane-semantic",
+              args: ["mcp", "--backend", "auto"],
+            },
+          },
+        }, null, 2),
+      };
+
+      const state = {
+        view: "home",
+        mode: "semantic",
+        wfFixed: false,
+        lastTimings: null,
+        results: [],
+        selectedIdx: -1,
+        activeInspector: null,
+        queryTerms: [],
+        health: null,
+        mcpClient: "claude",
+        lastSeenSeq: 0,
+        lastFlowEvent: null,
+        homeMatches: null,
+      };
+
+      const $ = (id) => document.getElementById(id);
+      let toastTimer = null;
+
+      function showToast(msg, isErr = false) {
+        const t = $("toast");
+        t.textContent = msg;
+        t.classList.toggle("err", Boolean(isErr));
+        t.classList.add("show");
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => t.classList.remove("show"), 3200);
+      }
+
+      async function api(path, opts = {}) {
+        const headers = {
+          "Content-Type": "application/json",
+          "X-ANE-Token": TOKEN,
+          ...(opts.headers || {}),
+        };
+        const res = await fetch(path, { ...opts, headers });
+        const ct = res.headers.get("content-type") || "";
+        if (!ct.includes("application/json")) {
+          const text = await res.text();
+          throw new Error(`HTTP ${res.status}: ${text.slice(0, 120)}`);
+        }
+        const body = await res.json();
+        if (!res.ok || !body.ok) throw new Error(body.error || `HTTP ${res.status}`);
+        return body.data;
+      }
+
+      function imageUrl(root, relPath) {
+        return `/api/image?root=${encodeURIComponent(root)}&path=${encodeURIComponent(relPath)}`;
+      }
+
+      function fmtBytes(b) {
+        const n = Number(b || 0);
+        if (n < 1024) return `${n} B`;
+        if (n < 1024 ** 2) return `${(n / 1024).toFixed(1)} KiB`;
+        if (n < 1024 ** 3) return `${(n / 1024 ** 2).toFixed(2)} MiB`;
+        return `${(n / 1024 ** 3).toFixed(2)} GiB`;
+      }
+
+      function fmtAgo(epochSec) {
+        if (!epochSec) return "never";
+        const diff = Math.max(0, Math.floor(Date.now() / 1000) - Number(epochSec));
+        if (diff < 60) return `${diff}s ago`;
+        if (diff < 3600) return `${Math.floor(diff / 60)}m ago`;
+        if (diff < 86400) return `${Math.floor(diff / 3600)}h ago`;
+        return `${Math.floor(diff / 86400)}d ago`;
+      }
+
+      function setPill(id, text, cls) {
+        const el = $(id);
+        if (!el) return;
+        el.className = `status-pill ${cls}`;
+        el.textContent = "";
+        const dot = document.createElement("span");
+        dot.className = "dot";
+        const lbl = document.createElement("span");
+        lbl.textContent = text;
+        el.append(dot, lbl);
+      }
+
+      /* ================= LIVE APPLE SILICON SIGNAL FLOW CANVAS ================= */
+      const flowCanvas = $("flow-canvas");
+      const flowCtx = flowCanvas.getContext("2d");
+      const flowState = {
+        w: 900,
+        h: 248,
+        dpr: Math.min(window.devicePixelRatio || 1, 2),
+        counts: { code: 0, doc: 0, image: 0 },
+        workerReady: false,
+        gpuZero: null,
+        policy: "ane_first",
+        gpuCapMb: 256,
+        gpuActiveMb: 0,
+        metalActive: true,
+        visionReady: false,
+        pulses: [],
+        nodeGlow: {},
+        indexing: null,
+        lastIdxPulseAt: 0,
+        lastQuery: "",
+        lastNs: "all",
+        lastHits: 0,
+        lastTimings: null,
+        rafId: null,
+        t0: performance.now(),
+      };
+
+      function fmtEta(sec) {
+        if (sec == null || !Number.isFinite(Number(sec))) return "";
+        const s = Math.max(0, Math.round(Number(sec)));
+        if (s < 60) return `ETA ${s}s`;
+        if (s < 3600) return `ETA ${Math.floor(s / 60)}m ${s % 60}s`;
+        const h = Math.floor(s / 3600);
+        const m = Math.floor((s % 3600) / 60);
+        return `ETA ${h}h ${m}m`;
+      }
+
+      function primaryIndexingJob() {
+        const idx = flowState.indexing;
+        if (!idx || !idx.busy || !idx.roots) return null;
+        const entries = Object.entries(idx.roots);
+        if (!entries.length) return null;
+        const running = entries.find(([, info]) => info.state === "indexing") || entries[0];
+        return { name: running[0], ...running[1] };
+      }
+
+      function formatIndexProgress(job) {
+        if (!job) return "";
+        const ph = job.phase || job.state || "indexing";
+        const stg = job.stage_idx && job.stage_count ? `S${job.stage_idx}/${job.stage_count} · ` : "";
+        const rate = job.chunks_per_s > 0.5 ? ` · ${Math.round(job.chunks_per_s).toLocaleString()}/s` : "";
+        const eta = job.eta_s != null ? ` · ${fmtEta(job.eta_s)}` : "";
+        const mode = job.turbo ? ((job.accelerator === "mlx_gpu_turbo" || job.accelerator === "torch_gpu_turbo") ? "TURBO GPU · " : "TURBO · ") : "";
+        if (job.total > 0) {
+          const unit = ph === "chunking" ? "files" : (ph === "vision" ? "imgs" : "chunks");
+          const pctStr = job.pct != null ? ` (${job.pct}%)` : "";
+          return `${mode}${stg}${ph} ${job.done.toLocaleString()}/${job.total.toLocaleString()} ${unit}${pctStr}${rate}${eta}`;
+        }
+        return `${mode}${stg}${ph}…`;
+      }
+
+      function flowNodes(w, h) {
+        const padX = Math.max(18, Math.round(w * 0.025));
+        const usableW = w - padX * 2;
+        const colW = Math.min(176, Math.max(122, Math.floor(usableW * 0.205)));
+        const gapX = (usableW - colW * 4) / 3;
+        const x0 = padX;
+        const x1 = x0 + colW + gapX;
+        const x2 = x1 + colW + gapX;
+        const x3 = x2 + colW + gapX;
+        const midY = h / 2;
+        const cuLabel = flowState.policy === "balanced" ? "ALL (ELASTIC)" : "CPU_AND_NE";
+        const galPrefix = flowState.metalActive ? "METAL" : "CPU INT8";
+        const idxJob = primaryIndexingJob();
+        const isTurboGpu = Boolean(idxJob && idxJob.turbo && (idxJob.accelerator === "mlx_gpu_turbo" || idxJob.accelerator === "torch_gpu_turbo"));
+        const isTurboAll = Boolean(idxJob && idxJob.turbo && idxJob.accelerator === "coreml_all_turbo");
+
+        const stageMs = flowState.lastTimings
+          ? Number(flowState.lastTimings.encode_ms || 0) + Number(flowState.lastTimings.gallery_ms || 0) + Number(flowState.lastTimings.bm25_ms || 0) + Number(flowState.lastTimings.rerank_ms || 0) + Number(flowState.lastTimings.grep_ms || 0)
+          : 0;
+        const totMs = Number(flowState.lastTimings?.total_ms || 0);
+        const isColdFlow = totMs > Math.max(250, stageMs * 5) && stageMs > 0;
+        const shownMs = isColdFlow ? `${stageMs.toFixed(1)}ms*` : `${totMs.toFixed(1)}ms`;
+
+        const queryTitle = idxJob ? (idxJob.turbo ? "TURBO INDEXER" : "BACKGROUND INDEXER") : "MCP / UI QUERY";
+        const stgLbl = idxJob && idxJob.stage_idx && idxJob.stage_count ? `S${idxJob.stage_idx}/${idxJob.stage_count} ` : "";
+        const querySub = idxJob
+          ? `${idxJob.name} · ${stgLbl}${idxJob.overall_pct != null ? `${idxJob.overall_pct}%` : (idxJob.phase || "indexing")}`
+          : (flowState.lastQuery ? flowState.lastQuery.slice(0, 20) : "Standby");
+        const aneTitle = isTurboAll ? "ALL · TURBO BURST" : (flowState.policy === "balanced" ? "ANE + CPU/GPU" : "16-CORE ANE");
+        const aneSub = isTurboGpu
+          ? "FREE · 4ms QUERIES"
+          : (idxJob && (idxJob.phase === "embedding" || idxJob.phase === "scanning" || idxJob.phase === "chunking")
+            ? (idxJob.chunks_per_s > 0.5 ? `${Math.round(idxJob.chunks_per_s).toLocaleString()} chunks/s` : `${cuLabel} · INGEST`)
+            : (flowState.lastTimings?.encode_ms != null ? `${Number(flowState.lastTimings.encode_ms).toFixed(2)}ms · ${cuLabel}` : `${cuLabel} · EG2`));
+        const visionTitle = isTurboGpu ? "METAL GPU · TURBO" : "EG2 VISION MLX";
+        const visionSub = isTurboGpu
+          ? (idxJob.chunks_per_s > 0.5 ? `BF16 · ${Math.round(idxJob.chunks_per_s).toLocaleString()} chunks/s` : "MLX GPU · LOADING")
+          : (idxJob && idxJob.phase === "vision"
+            ? (idxJob.total > 0 ? `${idxJob.done.toLocaleString()}/${idxJob.total.toLocaleString()} imgs` : "ENCODING IMAGES")
+            : (flowState.visionReady ? (flowState.policy === "ane_strict" ? "CPU-Only · Lazy" : `Cap ≤${flowState.gpuCapMb}M · Evicted`) : "Not Installed"));
+        const outTitle = idxJob ? "ON-DISK INDEX" : "768D RRF RESULTS";
+        const outSub = idxJob
+          ? (idxJob.phase === "writing" ? "Atomic INT8 write…" : (idxJob.eta_s != null ? `${fmtEta(idxJob.eta_s)} · ${Math.round(idxJob.elapsed_s || 0)}s` : `${Math.round(idxJob.elapsed_s || 0)}s elapsed`))
+          : (flowState.lastTimings ? `${flowState.lastHits} hits · ${shownMs}` : "Awaiting signal");
+
+        return {
+          query:  { id: "query",  x: x0, y: midY - 34, w: colW, h: 68, title: queryTitle,  sub: querySub, accent: isTurboGpu ? "#a78bfa" : (idxJob ? "#f5a524" : "#e8e8ea") },
+          ane:    { id: "ane",    x: x1, y: 26,        w: colW, h: 86, title: aneTitle, sub: aneSub, accent: isTurboGpu ? "#22c55e" : "#f5a524" },
+          vision: { id: "vision", x: x1, y: 132,       w: colW, h: 82, title: visionTitle,  sub: visionSub, accent: isTurboGpu ? "#a78bfa" : "#38bdf8" },
+          code:   { id: "code",   x: x2, y: 16,        w: colW, h: 46, title: `${galPrefix} · CODE`,   sub: `${flowState.counts.code.toLocaleString()} chunks`, accent: "#a78bfa" },
+          doc:    { id: "doc",    x: x2, y: 72,        w: colW, h: 46, title: `${galPrefix} · DOCS`,   sub: `${flowState.counts.doc.toLocaleString()} chunks`, accent: "#a78bfa" },
+          image:  { id: "image",  x: x2, y: 128,       w: colW, h: 46, title: `${galPrefix} · IMAGES`, sub: `${flowState.counts.image.toLocaleString()} vectors`, accent: "#38bdf8" },
+          bm25:   { id: "bm25",   x: x2, y: 184,       w: colW, h: 46, title: "C99 BM25",        sub: idxJob && (idxJob.phase === "chunking" || idxJob.phase === "scanning") ? "Tokenizing files" : (flowState.lastTimings?.bm25_ms != null ? `${Number(flowState.lastTimings.bm25_ms).toFixed(2)}ms lexical` : "Lexical fastpath"), accent: "#71717a" },
+          out:    { id: "out",    x: x3, y: midY - 38, w: colW, h: 76, title: outTitle, sub: outSub, accent: "#22c55e" },
+        };
+      }
+
+      const FLOW_EDGES = [
+        ["query", "ane", "#f5a524"],
+        ["query", "vision", "#38bdf8"],
+        ["query", "bm25", "#71717a"],
+        ["ane", "code", "#a78bfa"],
+        ["ane", "doc", "#a78bfa"],
+        ["ane", "image", "#38bdf8"],
+        ["vision", "code", "#a78bfa"],
+        ["vision", "doc", "#a78bfa"],
+        ["vision", "image", "#38bdf8"],
+        ["code", "out", "#a78bfa"],
+        ["doc", "out", "#a78bfa"],
+        ["image", "out", "#38bdf8"],
+        ["bm25", "out", "#71717a"],
+      ];
+
+      function triggerFlowPulse(evt) {
+        state.lastFlowEvent = evt;
+        $("btn-flow-replay").disabled = false;
+        const now = performance.now();
+        const kind = evt.kind || "search";
+        const ns = evt.namespace || "all";
+        const tm = evt.timings || {};
+        flowState.lastQuery = evt.query || "";
+        flowState.lastNs = ns;
+        flowState.lastHits = Number(evt.hits || 0);
+        flowState.lastTimings = { ...tm, total_ms: evt.total_ms ?? tm.total_ms ?? 0 };
+
+        const qLabel = flowState.lastQuery.length > 42 ? `${flowState.lastQuery.slice(0, 42)}…` : flowState.lastQuery;
+        const stMs = Number(tm.encode_ms || 0) + Number(tm.gallery_ms || 0) + Number(tm.bm25_ms || 0) + Number(tm.rerank_ms || 0) + Number(tm.grep_ms || 0);
+        const totMs = Number(flowState.lastTimings.total_ms || 0);
+        const cold = totMs > Math.max(250, stMs * 5) && stMs > 0;
+        const msLbl = cold ? `${stMs.toFixed(2)}ms (cold boot ${(totMs / 1000).toFixed(1)}s)` : `${totMs.toFixed(2)}ms`;
+        $("flow-last-meta").textContent = `${kind.toUpperCase()} "${qLabel}" · ${flowState.lastHits} hits · ${msLbl}`;
+        setPill("flow-badge", `Active · ${(cold ? stMs : totMs).toFixed(1)}ms`, "amber");
+        setTimeout(() => {
+          if (performance.now() - now > 1800 && !primaryIndexingJob()) setPill("flow-badge", "Idle · Watching", "ok");
+        }, 1900);
+
+        const spawn = (from, to, color, delayMs, durMs) => {
+          flowState.pulses.push({ from, to, color, start: now + delayMs, dur: durMs });
+        };
+        const glow = (nodeId, color, delayMs, durMs = 750) => {
+          flowState.nodeGlow[nodeId] = { color, start: now + delayMs, end: now + delayMs + durMs };
+        };
+
+        glow("query", "#f5a524", 0, 500);
+        if (kind === "grep") {
+          spawn("query", "bm25", "#a1a1aa", 40, 420);
+          glow("bm25", "#e8e8ea", 320, 620);
+          spawn("bm25", "out", "#22c55e", 420, 400);
+          glow("out", "#22c55e", 740, 800);
+        } else {
+          // Stage 1: Query -> 16-Core ANE + parallel C99 BM25
+          spawn("query", "ane", "#f5a524", 0, 380);
+          spawn("query", "ane", "#fbbf24", 90, 380);
+          if (ns !== "image") spawn("query", "bm25", "#71717a", 80, 480);
+          glow("ane", "#f5a524", 260, 720);
+
+          // Stage 2: ANE -> Active Metal char4 Galleries
+          const hitNs = evt.hit_namespaces || {};
+          const activeGalleries = [];
+          if (ns === "all" || ns === "code") activeGalleries.push(["code", "#a78bfa"]);
+          if (ns === "all" || ns === "doc") activeGalleries.push(["doc", "#a78bfa"]);
+          if (ns === "all" || ns === "image") activeGalleries.push(["image", "#38bdf8"]);
+
+          activeGalleries.forEach(([gid, col], i) => {
+            const d = 360 + i * 55;
+            spawn("ane", gid, col, d, 380);
+            glow(gid, col, d + 240, 650);
+            const hasHits = hitNs[gid] > 0 || Object.keys(hitNs).length === 0;
+            spawn(gid, "out", hasHits ? "#22c55e" : col, d + 340, 360);
+          });
+          if (ns !== "image") {
+            glow("bm25", "#a1a1aa", 460, 560);
+            spawn("bm25", "out", "#71717a", 560, 360);
+          }
+          glow("out", "#22c55e", 880, 950);
+        }
+        if (REDUCED_MOTION) drawFlowFrame(performance.now());
+      }
+
+      function resizeFlowCanvas() {
+        const rect = flowCanvas.parentElement.getBoundingClientRect();
+        if (rect.width < 10 || rect.height < 10) return;
+        flowState.w = rect.width;
+        flowState.h = rect.height;
+        flowState.dpr = Math.min(window.devicePixelRatio || 1, 2);
+        flowCanvas.width = Math.round(rect.width * flowState.dpr);
+        flowCanvas.height = Math.round(rect.height * flowState.dpr);
+        drawFlowFrame(performance.now());
+      }
+
+      function cubicPoint(x1, y1, cx1, cy1, cx2, cy2, x2, y2, t) {
+        const u = 1 - t;
+        const x = u * u * u * x1 + 3 * u * u * t * cx1 + 3 * u * t * t * cx2 + t * t * t * x2;
+        const y = u * u * u * y1 + 3 * u * u * t * cy1 + 3 * u * t * t * cy2 + t * t * t * y2;
+        return [x, y];
+      }
+
+      function roundRectPath(ctx, x, y, w, h, r) {
+        ctx.beginPath();
+        ctx.moveTo(x + r, y);
+        ctx.arcTo(x + w, y, x + w, y + h, r);
+        ctx.arcTo(x + w, y + h, x, y + h, r);
+        ctx.arcTo(x, y + h, x, y, r);
+        ctx.arcTo(x, y, x + w, y, r);
+        ctx.closePath();
+      }
+
+      function drawFlowFrame(now) {
+        const ctx = flowCtx;
+        const w = flowState.w;
+        const h = flowState.h;
+        ctx.save();
+        ctx.scale(flowState.dpr, flowState.dpr);
+
+        // Background + crisp micro-dot schematic grid
+        ctx.fillStyle = "#0b0b0c";
+        ctx.fillRect(0, 0, w, h);
+        ctx.fillStyle = "rgba(255,255,255,0.045)";
+        for (let gx = 16; gx < w; gx += 22) {
+          for (let gy = 16; gy < h; gy += 22) {
+            ctx.fillRect(gx, gy, 1, 1);
+          }
+        }
+
+        const nodes = flowNodes(w, h);
+        const idxJob = primaryIndexingJob();
+
+        // Continuous rhythmic comet stream across active silicon traces during background indexing!
+        const pulseInterval = idxJob && idxJob.turbo ? 460 : 720;
+        if (idxJob && !REDUCED_MOTION && now - flowState.lastIdxPulseAt >= pulseInterval) {
+          flowState.lastIdxPulseAt = now;
+          const ph = idxJob.phase || "indexing";
+          const isTurboGpu = Boolean(idxJob.turbo && (idxJob.accelerator === "mlx_gpu_turbo" || idxJob.accelerator === "torch_gpu_turbo"));
+          const addPulse = (from, to, color, delay, dur) => {
+            flowState.pulses.push({ from, to, color, start: now + delay, dur });
+          };
+          const addGlow = (id, color, delay, dur) => {
+            flowState.nodeGlow[id] = { color, start: now + delay, end: now + delay + dur };
+          };
+          addGlow("query", isTurboGpu ? "#a78bfa" : "#f5a524", 0, 720);
+          if (ph === "vision") {
+            addPulse("query", "vision", "#38bdf8", 0, 420);
+            addGlow("vision", "#38bdf8", 220, 760);
+            addPulse("vision", "image", "#38bdf8", 340, 380);
+            addGlow("image", "#38bdf8", 520, 620);
+            addPulse("image", "out", "#22c55e", 580, 360);
+            addGlow("out", "#22c55e", 760, 620);
+          } else if (ph === "writing" || ph === "compacting") {
+            addPulse("code", "out", "#22c55e", 0, 420);
+            addPulse("doc", "out", "#22c55e", 90, 420);
+            addPulse("image", "out", "#38bdf8", 180, 420);
+            addPulse("bm25", "out", "#a1a1aa", 240, 420);
+            addGlow("out", "#22c55e", 220, 760);
+          } else if (ph === "scanning" || ph === "chunking") {
+            addPulse("query", isTurboGpu ? "vision" : "ane", isTurboGpu ? "#a78bfa" : "#f5a524", 0, 460);
+            addPulse("query", "bm25", "#a1a1aa", 140, 480);
+            addGlow(isTurboGpu ? "vision" : "ane", isTurboGpu ? "#a78bfa" : "#f5a524", 260, 680);
+            addGlow("bm25", "#a1a1aa", 360, 640);
+          } else if (isTurboGpu) {
+            // Full-Silicon Turbo Metal GPU stream (high cadence) while ANE stays free for live queries
+            addPulse("query", "vision", "#a78bfa", 0, 300);
+            addPulse("query", "vision", "#c4b5fd", 110, 300);
+            addGlow("vision", "#a78bfa", 160, 680);
+            addPulse("vision", "code", "#a78bfa", 260, 320);
+            addPulse("vision", "doc", "#f5a524", 320, 320);
+            addGlow("code", "#a78bfa", 420, 560);
+            addGlow("doc", "#f5a524", 460, 560);
+            addPulse("code", "out", "#22c55e", 480, 300);
+            addPulse("doc", "out", "#22c55e", 520, 300);
+            addGlow("out", "#22c55e", 640, 600);
+          } else {
+            // Active ANE embedding batch stream -> code / doc galleries -> on-disk index
+            addPulse("query", "ane", "#f5a524", 0, 380);
+            addPulse("query", "ane", "#fbbf24", 130, 380);
+            addGlow("ane", "#f5a524", 220, 760);
+            addPulse("ane", "code", "#a78bfa", 340, 380);
+            addPulse("ane", "doc", "#a78bfa", 420, 380);
+            addGlow("code", "#a78bfa", 520, 620);
+            addGlow("doc", "#a78bfa", 580, 620);
+            addPulse("code", "out", "#22c55e", 600, 360);
+            addPulse("doc", "out", "#22c55e", 660, 360);
+            addGlow("out", "#22c55e", 780, 640);
+          }
+        }
+
+        // Draw static hairline circuit traces
+        for (const [fromId, toId, col] of FLOW_EDGES) {
+          const a = nodes[fromId];
+          const b = nodes[toId];
+          const x1 = a.x + a.w;
+          const y1 = a.y + a.h / 2;
+          const x2 = b.x;
+          const y2 = b.y + b.h / 2;
+          const dx = Math.max(24, (x2 - x1) * 0.48);
+
+          ctx.beginPath();
+          ctx.moveTo(x1, y1);
+          ctx.bezierCurveTo(x1 + dx, y1, x2 - dx, y2, x2, y2);
+          ctx.strokeStyle = (fromId === "vision" || toId === "vision") ? "rgba(56,189,248,0.16)" : "rgba(255,255,255,0.10)";
+          if (fromId === "vision" || toId === "vision") ctx.setLineDash([4, 4]);
+          else ctx.setLineDash([]);
+          ctx.lineWidth = 1.25;
+          ctx.stroke();
+          ctx.setLineDash([]);
+
+          // Subtle quiescent heartbeat dot along ANE trace only when idle & motion allowed
+          if (!REDUCED_MOTION && !idxJob && fromId === "query" && toId === "ane" && flowState.pulses.length === 0) {
+            const tIdle = ((now - flowState.t0) % 3600) / 3600;
+            const [px, py] = cubicPoint(x1, y1, x1 + dx, y1, x2 - dx, y2, x2, y2, tIdle);
+            ctx.beginPath();
+            ctx.arc(px, py, 2.2, 0, Math.PI * 2);
+            ctx.fillStyle = "rgba(245,165,36,0.42)";
+            ctx.fill();
+          }
+        }
+
+        // Draw live active telemetry pulses
+        flowState.pulses = flowState.pulses.filter((p) => now <= p.start + p.dur + 80);
+        for (const p of flowState.pulses) {
+          if (now < p.start) continue;
+          const t = Math.min(1, (now - p.start) / p.dur);
+          const a = nodes[p.from];
+          const b = nodes[p.to];
+          const x1 = a.x + a.w;
+          const y1 = a.y + a.h / 2;
+          const x2 = b.x;
+          const y2 = b.y + b.h / 2;
+          const dx = Math.max(24, (x2 - x1) * 0.48);
+
+          // Highlight active trace segment
+          ctx.beginPath();
+          ctx.moveTo(x1, y1);
+          ctx.bezierCurveTo(x1 + dx, y1, x2 - dx, y2, x2, y2);
+          ctx.strokeStyle = p.color;
+          ctx.globalAlpha = 0.42 * (1 - t * 0.4);
+          ctx.lineWidth = 2;
+          ctx.stroke();
+          ctx.globalAlpha = 1;
+
+          // Trailing comet + bright head
+          for (let step = 4; step >= 0; step--) {
+            const ts = Math.max(0, t - step * 0.035);
+            const [px, py] = cubicPoint(x1, y1, x1 + dx, y1, x2 - dx, y2, x2, y2, ts);
+            ctx.beginPath();
+            ctx.arc(px, py, step === 0 ? 4.2 : 3.2 - step * 0.45, 0, Math.PI * 2);
+            ctx.fillStyle = p.color;
+            ctx.globalAlpha = step === 0 ? 1 : 0.28 - step * 0.05;
+            ctx.fill();
+          }
+          ctx.globalAlpha = 1;
+        }
+
+        // Draw silicon nodes
+        for (const node of Object.values(nodes)) {
+          const g = flowState.nodeGlow[node.id];
+          let activeFrac = 0;
+          if (g && now >= g.start && now <= g.end) {
+            activeFrac = Math.sin(((now - g.start) / (g.end - g.start)) * Math.PI);
+          }
+
+          roundRectPath(ctx, node.x, node.y, node.w, node.h, 6);
+          ctx.fillStyle = activeFrac > 0.05 ? "#1b1b20" : "#131315";
+          ctx.fill();
+
+          ctx.lineWidth = activeFrac > 0.05 ? 1.5 : 1;
+          ctx.strokeStyle = activeFrac > 0.05 ? node.accent : "rgba(255,255,255,0.12)";
+          ctx.stroke();
+
+          // Left accent bar
+          ctx.fillStyle = node.accent;
+          ctx.globalAlpha = activeFrac > 0.05 ? 1 : 0.65;
+          ctx.fillRect(node.x, node.y + 6, 2.5, node.h - 12);
+          ctx.globalAlpha = 1;
+
+          // Port pins
+          ctx.fillStyle = "rgba(255,255,255,0.22)";
+          if (node.id !== "query") ctx.fillRect(node.x - 2, node.y + node.h / 2 - 2, 4, 4);
+          if (node.id !== "out") ctx.fillRect(node.x + node.w - 2, node.y + node.h / 2 - 2, 4, 4);
+
+          // Title
+          ctx.font = '600 10.5px "SF Mono", ui-monospace, Menlo, monospace';
+          ctx.fillStyle = "#e8e8ea";
+          ctx.fillText(node.title, node.x + 11, node.y + 19, node.w - 18);
+
+          // Subtitle
+          ctx.font = '400 10.5px "SF Mono", ui-monospace, Menlo, monospace';
+          ctx.fillStyle = activeFrac > 0.15 ? node.accent : "#8c8c96";
+          ctx.fillText(node.sub, node.x + 11, node.y + 36, node.w - 18);
+
+          // Extra status badge inside tall blocks (ANE / Vision / Out)
+          if (node.h >= 68) {
+            const isTurboGpu = Boolean(idxJob && idxJob.turbo && (idxJob.accelerator === "mlx_gpu_turbo" || idxJob.accelerator === "torch_gpu_turbo"));
+            let badge = "";
+            let badgeCol = "#6b6b73";
+            if (node.id === "ane") {
+              if (isTurboGpu) {
+                badge = "UNCONTENDED · READY";
+                badgeCol = "#22c55e";
+              } else if (flowState.policy === "ane_strict") {
+                badge = flowState.gpuZero === true ? "ZERO-GPU LOCK VERIFIED" : "GPU: UNKNOWN (LAZY)";
+                badgeCol = flowState.gpuZero === true ? "#22c55e" : "#6b6b73";
+              } else if (flowState.policy === "balanced") {
+                badge = `ELASTIC · CAP ≤${flowState.gpuCapMb}M`;
+                badgeCol = "#a78bfa";
+              } else {
+                badge = `POLITE · ${flowState.gpuActiveMb.toFixed(1)}M IDLE`;
+                badgeCol = "#22c55e";
+              }
+            } else if (node.id === "vision") {
+              if (isTurboGpu) {
+                badge = "FULL SILICON · EVICTS 0M";
+                badgeCol = "#a78bfa";
+              } else {
+                badge = flowState.visionReady
+                  ? (flowState.policy === "ane_strict" ? "CPU STREAM · 0 GPU" : "INDEX BURST · EVICTS TO 0M")
+                  : "INSTALL [vision]";
+                badgeCol = flowState.visionReady ? "#38bdf8" : "#6b6b73";
+              }
+            } else if (node.id === "query") {
+              badge = idxJob ? (idxJob.turbo ? "FULL SILICON BURST" : "BATCH ANE INGEST") : (flowState.lastNs ? `NS: ${flowState.lastNs.toUpperCase()}` : "NS: ALL");
+              badgeCol = isTurboGpu ? "#a78bfa" : (idxJob ? "#f5a524" : "#a1a1aa");
+            } else if (node.id === "out") {
+              badge = idxJob ? `OVERALL · ${idxJob.overall_pct ?? idxJob.pct ?? 0}%` : "EXACT 768D COSINE";
+              badgeCol = isTurboGpu ? "#a78bfa" : (idxJob ? "#f5a524" : "#22c55e");
+            }
+            if (badge) {
+              ctx.font = '500 9.5px "SF Mono", ui-monospace, Menlo, monospace';
+              ctx.fillStyle = badgeCol;
+              ctx.fillText(badge, node.x + 11, node.y + node.h - 12, node.w - 18);
+            }
+          }
+        }
+
+        ctx.restore();
+      }
+
+      function startFlowLoop() {
+        if (flowState.rafId != null || REDUCED_MOTION) return;
+        const tick = (now) => {
+          if (document.hidden || state.view !== "home") {
+            flowState.rafId = null;
+            return;
+          }
+          drawFlowFrame(now);
+          flowState.rafId = requestAnimationFrame(tick);
+        };
+        flowState.rafId = requestAnimationFrame(tick);
+      }
+
+      function stopFlowLoop() {
+        if (flowState.rafId != null) {
+          cancelAnimationFrame(flowState.rafId);
+          flowState.rafId = null;
+        }
+      }
+
+      window.addEventListener("resize", () => {
+        if (state.view === "home") resizeFlowCanvas();
+      });
+      document.addEventListener("visibilitychange", () => {
+        if (document.hidden) stopFlowLoop();
+        else if (state.view === "home") {
+          resizeFlowCanvas();
+          startFlowLoop();
+        }
+      });
+
+      /* ================= VIEW ROUTING ================= */
+      function setView(name, pushHash = true) {
+        const valid = ["home", "search", "indexes", "performance", "automation"];
+        if (!valid.includes(name)) name = "home";
+        state.view = name;
+        for (const v of valid) {
+          $(`view-${v}`).classList.toggle("active", v === name);
+        }
+        for (const b of document.querySelectorAll(".nav-btn")) {
+          if (b.dataset.view === name) b.setAttribute("aria-current", "page");
+          else b.removeAttribute("aria-current");
+        }
+        if (pushHash && location.hash !== `#/${name}`) {
+          history.replaceState(null, "", `#/${name}`);
+        }
+        if (name === "home") {
+          requestAnimationFrame(() => {
+            resizeFlowCanvas();
+            startFlowLoop();
+          });
+        } else {
+          stopFlowLoop();
+        }
+      }
+
+      function renderWaterfall(t) {
+        state.lastTimings = t;
+        const ane = Number(t?.encode_ms || 0);
+        const metal = Number(t?.gallery_ms || 0);
+        const cpu = Number(t?.bm25_ms || 0) + Number(t?.rerank_ms || 0) + Number(t?.grep_ms || 0);
+        const total = Number(t?.total_ms ?? (ane + metal + cpu));
+        const denom = state.wfFixed ? 25.0 : Math.max(ane + metal + cpu, 0.001);
+
+        $("wf-ane").style.width = `${Math.min(100, (ane / denom) * 100)}%`;
+        $("wf-metal").style.width = `${Math.min(100, (metal / denom) * 100)}%`;
+        $("wf-cpu").style.width = `${Math.min(100, (cpu / denom) * 100)}%`;
+
+        $("t-ane").textContent = t?.grep_ms != null ? "n/a" : `${ane.toFixed(2)}ms`;
+        $("t-metal").textContent = t?.grep_ms != null ? "n/a" : `${metal.toFixed(2)}ms`;
+        $("t-cpu").textContent = `${cpu.toFixed(2)}ms`;
+        $("t-total").textContent = `${total.toFixed(2)}ms`;
+      }
+
+      function renderHomeFeed(h) {
+        const feed = $("home-feed");
+        feed.textContent = "";
+
+        if (state.homeMatches && state.homeMatches.items.length) {
+          $("home-feed-title").textContent = `Instant Matches · "${state.homeMatches.query.slice(0, 32)}"`;
+          $("home-feed-sub").textContent = `${state.homeMatches.items.length} hits · click to inspect`;
+          state.homeMatches.items.slice(0, 6).forEach((item, idx) => {
+            const row = document.createElement("div");
+            row.className = "feed-item clickable";
+
+            const main = document.createElement("div");
+            main.className = "feed-main";
+
+            if (item.namespace === "image") {
+              const img = document.createElement("img");
+              img.className = "feed-thumb";
+              img.src = imageUrl(item.root, item.path);
+              img.alt = item.path;
+              main.appendChild(img);
+            }
+
+            const tag = document.createElement("span");
+            tag.className = `ns-tag ${item.namespace || "code"}`;
+            tag.textContent = item.namespace === "image" ? "IMG" : (item.namespace || "code").toUpperCase();
+
+            const txt = document.createElement("span");
+            txt.className = "feed-text";
+            txt.textContent = item.namespace === "image"
+              ? `${item.root}/${item.path} (${item.width || "?"}×${item.height || "?"})`
+              : `${item.root}/${item.path}:${item.start_line}`;
+
+            main.append(tag, txt);
+
+            const sc = document.createElement("span");
+            sc.style.color = "var(--amber)";
+            sc.style.flexShrink = "0";
+            sc.textContent = item.cos_768 != null ? `cos ${Number(item.cos_768).toFixed(3)}` : "";
+
+            row.append(main, sc);
+            row.addEventListener("click", () => {
+              setView("search");
+              selectHit(idx, true);
+            });
+            feed.appendChild(row);
+          });
+          return;
+        }
+
+        const usage = h?.usage || {};
+        const recent = usage.recent || [];
+        const activeIdxEntries = Object.entries(h?.indexing?.roots || {});
+        const totalOps = Object.values(usage.counts || {}).reduce((a, b) => a + Number(b || 0), 0);
+        $("home-feed-title").textContent = "Recent Engine Activity";
+        $("home-feed-sub").textContent = activeIdxEntries.length
+          ? `${activeIdxEntries.length} indexing · ${totalOps} ops`
+          : `${totalOps} ops`;
+
+        for (const [rName, info] of activeIdxEntries) {
+          const row = document.createElement("div");
+          row.className = "feed-item";
+          row.style.borderColor = info.turbo ? "rgba(167,139,250,0.5)" : "rgba(245,165,36,0.45)";
+          const main = document.createElement("div");
+          main.className = "feed-main";
+          const tag = document.createElement("span");
+          tag.className = info.turbo ? "ns-tag code" : "ns-tag doc";
+          tag.textContent = info.state === "indexing" ? (info.turbo ? "TURBO" : "INDEXING") : "QUEUED";
+          const txt = document.createElement("span");
+          txt.className = "feed-text";
+          txt.textContent = `${rName} · ${formatIndexProgress(info)}`;
+          main.append(tag, txt);
+          const right = document.createElement("span");
+          right.style.display = "inline-flex";
+          right.style.alignItems = "center";
+          right.style.gap = "8px";
+          right.style.flexShrink = "0";
+          const meta = document.createElement("span");
+          meta.style.color = info.turbo ? "var(--violet)" : "var(--amber)";
+          meta.textContent = `${info.overall_pct ?? 0}% · ${Math.round(info.elapsed_s || 0)}s`;
+          const bStop = document.createElement("button");
+          bStop.type = "button";
+          bStop.className = "xs danger";
+          bStop.disabled = Boolean(info.cancelling);
+          bStop.textContent = info.cancelling ? "Stopping…" : "Stop";
+          bStop.addEventListener("click", (ev) => {
+            ev.stopPropagation();
+            cancelSync(rName);
+          });
+          right.append(meta, bStop);
+          row.append(main, right);
+          row.addEventListener("click", () => setView("indexes"));
+          feed.appendChild(row);
+        }
+
+        if (!recent.length && !activeIdxEntries.length) {
+          const d = document.createElement("div");
+          d.style.color = "var(--fg3)";
+          d.style.fontSize = "12px";
+          d.textContent = "Search above or click Live Probe to watch real ANE + Metal retrieval signals flow across the chip.";
+          feed.appendChild(d);
+          return;
+        }
+
+        for (const ev of recent.slice(0, 8)) {
+          const row = document.createElement("div");
+          row.className = "feed-item";
+          const main = document.createElement("div");
+          main.className = "feed-main";
+          const tag = document.createElement("span");
+          tag.className = `ns-tag ${ev.kind === "search" ? "code" : (ev.kind === "live_delta" ? "delta" : "grep")}`;
+          tag.textContent = ev.kind === "live_delta" ? "LIVE DELTA" : String(ev.kind || "op").toUpperCase();
+          const txt = document.createElement("span");
+          txt.className = "feed-text";
+          txt.textContent = ev.detail || "";
+          main.append(tag, txt);
+
+          const meta = document.createElement("span");
+          meta.style.color = "var(--fg2)";
+          meta.style.flexShrink = "0";
+          meta.textContent = ev.elapsed_ms != null ? `${Number(ev.elapsed_ms).toFixed(1)}ms` : fmtAgo(ev.ts);
+          row.append(main, meta);
+          feed.appendChild(row);
+        }
+      }
+
+      function renderHealth(h, fromPoll = false) {
+        state.health = h;
+        $("top-ver").textContent = `v${h.version || "0.6.4"}`;
+
+        const probe = h.ane_probe || {};
+        const ws = h.worker_status;
+        const activeBackend = ws?.active_backend || (h.requested_backend === "auto" ? h.recommended_backend : h.requested_backend);
+        const cpu = activeBackend === "torch_cpu";
+        const linuxGpu = activeBackend === "torch_gpu";
+        const backendReady = cpu ? probe.torch_cpu_ready : (linuxGpu ? probe.torch_gpu_ready : probe.artifacts_ready);
+        const policy = h.compute_policy || "ane_first";
+        const gpuCap = Number(h.gpu_cache_limit_mb || 256);
+        const gpuMem = h.gpu_memory_mib || { active_mib: 0, cache_mib: 0 };
+        const gpuIdleMb = Number(gpuMem.active_mib || 0) + Number(gpuMem.cache_mib || 0);
+        const metalActive = Boolean(h.metal_active ?? h.metal_available);
+        const cudaActive = Boolean(h.cuda_active);
+
+        const idxSnap = h.indexing || { busy: false, roots: {}, errors: {} };
+        flowState.indexing = idxSnap;
+        const activeIdxJob = primaryIndexingJob();
+        const tuningSnap = h.tuning || {};
+        const turboEnabled = Boolean(tuningSnap.turbo_indexing);
+        const tProbe = h.turbo_probe || {};
+
+        if (activeIdxJob) {
+          if (activeIdxJob.turbo) {
+            setPill("pill-ane", `TURBO: ${activeIdxJob.overall_pct ?? 0}%`, "violet");
+          } else {
+            setPill("pill-ane", `${cpu ? "CPU" : (linuxGpu ? "GPU" : "ANE")}: indexing ${activeIdxJob.overall_pct ?? 0}%`, "amber");
+          }
+        } else if (cpu) {
+          setPill("pill-ane", ws?.ready ? `CPU · ${ws.torch_dtype}` : (backendReady ? "CPU ready" : "CPU setup needed"), ws?.ready ? "ok" : "amber");
+        } else if (linuxGpu) {
+          setPill("pill-ane", ws?.ready ? `GPU · ${ws.torch_dtype}` : (backendReady ? "GPU ready" : "GPU setup needed"), ws?.ready ? "violet" : "amber");
+        } else if (ws && ws.is_real_ane) {
+          setPill("pill-ane", policy === "balanced" ? `Compute: ${ws.compute_units}` : `ANE: ${ws.compute_units}`, "amber");
+        } else if (probe.artifacts_ready) {
+          setPill("pill-ane", policy === "balanced" ? "Compute: ALL ready" : "ANE: ready", "amber");
+        } else {
+          setPill("pill-ane", `Backend: ${h.requested_backend}`, "");
+        }
+
+        // Honest resource pill reflecting active polite / elastic / strict compute policy & Turbo GPU bursts
+        if (activeIdxJob && activeIdxJob.turbo && (activeIdxJob.accelerator === "mlx_gpu_turbo" || activeIdxJob.accelerator === "torch_gpu_turbo")) {
+          setPill("pill-gpu", `GPU: TURBO (${Math.round(activeIdxJob.chunks_per_s || 0)}/s)`, "violet");
+          flowState.gpuZero = false;
+        } else if (linuxGpu) {
+          setPill("pill-gpu", ws?.gpu_name ? `GPU: ${ws.gpu_name}` : "GPU: torch_gpu", "violet");
+          flowState.gpuZero = false;
+        } else if (policy === "ane_strict") {
+          if (!ws) {
+            setPill("pill-gpu", "GPU: unknown", "unknown");
+            flowState.gpuZero = null;
+          } else if (ws.metal_gpu_touched || ws.cuda_gpu_touched) {
+            setPill("pill-gpu", "GPU: touched", "err");
+            flowState.gpuZero = false;
+          } else {
+            setPill("pill-gpu", "0% GPU lock", "ok");
+            flowState.gpuZero = true;
+          }
+        } else if (policy === "balanced") {
+          setPill("pill-gpu", `GPU: elastic ≤${gpuCap}M`, "violet");
+          flowState.gpuZero = false;
+        } else {
+          setPill("pill-gpu", ws ? `GPU: polite ≤${gpuCap}M` : `GPU: polite (lazy)`, ws ? "ok" : "unknown");
+          flowState.gpuZero = ws ? !(ws.metal_gpu_touched || ws.cuda_gpu_touched) : null;
+        }
+
+        // Sync Turbo switches across Home, Indexes, and Automation
+        const tEngLabel = tProbe.mlx_gpu_ready
+          ? "MLX Metal GPU"
+          : (tProbe.torch_gpu_ready ? "PyTorch GPU" : (tProbe.coreml_all_ready ? "Core ML ALL" : "unavailable"));
+        if ($("home-turbo-switch")) $("home-turbo-switch").checked = turboEnabled;
+        if ($("idx-turbo-switch")) $("idx-turbo-switch").checked = turboEnabled;
+        if ($("idx-turbo-lbl")) {
+          $("idx-turbo-lbl").textContent = turboEnabled ? `Turbo GPU: ON (${tEngLabel})` : "Turbo GPU: OFF";
+        }
+        if ($("mx-turbo-info")) {
+          $("mx-turbo-info").textContent = turboEnabled
+            ? `${tEngLabel} on index (evicts 0M)`
+            : `OFF · ${tEngLabel} ready`;
+          $("mx-turbo-info").style.color = turboEnabled ? "var(--violet)" : "var(--fg3)";
+        }
+
+        // Sync Live Watch controls & status
+        const watchSnap = h.watcher || {};
+        const watchEnabled = tuningSnap.live_watch !== false;
+        if ($("home-watch-switch")) {
+          $("home-watch-switch").checked = Boolean(watchSnap.running || (watchEnabled && watchSnap.available));
+          $("home-watch-switch").disabled = watchSnap.available === false;
+        }
+        if ($("mx-watch-info")) {
+          const wRoots = (watchSnap.watched_roots || []).length;
+          const wDeltas = Number(watchSnap.deltas_applied || 0);
+          const wPend = Number(watchSnap.pending_paths || 0);
+          if (watchSnap.available === false) {
+            $("mx-watch-info").textContent = "Watcher unavailable";
+            $("mx-watch-info").style.color = "var(--fg3)";
+          } else if (watchSnap.running) {
+            const pendTxt = wPend > 0 ? ` · ${wPend} pending` : "";
+            const dTxt = wDeltas > 0 ? ` · ${wDeltas} delta${wDeltas === 1 ? "" : "s"}` : ` · ${watchSnap.debounce_s || 15}s debounce`;
+            $("mx-watch-info").textContent = `${wRoots} root${wRoots === 1 ? "" : "s"}${dTxt}${pendTxt}`;
+            $("mx-watch-info").style.color = "var(--green)";
+          } else {
+            $("mx-watch-info").textContent = "Paused";
+            $("mx-watch-info").style.color = "var(--fg3)";
+          }
+        }
+
+        setPill("pill-metal", metalActive ? "Metal char4" : (cudaActive ? "CUDA INT8" : "CPU INT8"), (metalActive || cudaActive) ? "violet" : "");
+        setPill("pill-vision", h.vision_available ? "Vision: EG2" : "Vision: off", h.vision_available ? "sky" : "");
+        setPill("pill-rss", ws ? `RSS: ${ws.rss_mib} MiB` : "RSS: lazy", "");
+
+        flowState.workerReady = Boolean(ws?.ready || backendReady);
+        flowState.visionReady = Boolean(h.vision_available);
+        flowState.policy = policy;
+        flowState.gpuCapMb = gpuCap;
+        flowState.gpuActiveMb = gpuIdleMb;
+        flowState.metalActive = metalActive;
+
+        for (const pb of document.querySelectorAll(".pol-btn")) {
+          pb.setAttribute("aria-pressed", String(pb.dataset.policy === policy));
+        }
+
+        const roots = h.roots || [];
+        let totalChunks = 0;
+        let totalCode = 0;
+        let totalDoc = 0;
+        let totalImg = 0;
+        let totalDisk = 0;
+        let latestSync = 0;
+        for (const r of roots) {
+          const m = r.manifest;
+          totalChunks += Number(m?.active_chunks || 0);
+          totalCode += Number(m?.counts?.code || 0);
+          totalDoc += Number(m?.counts?.doc || 0);
+          totalImg += Number(m?.counts?.image || 0);
+          totalDisk += Number(r.index_disk_bytes || 0);
+          latestSync = Math.max(latestSync, Number(m?.updated_at || 0));
+        }
+
+        flowState.counts = { code: totalCode, doc: totalDoc, image: totalImg };
+
+        $("sb-roots").textContent = String(roots.length);
+        $("sb-cd").textContent = `${totalCode.toLocaleString()} / ${totalDoc.toLocaleString()}`;
+        $("sb-img").textContent = totalImg.toLocaleString();
+        $("sb-c99").textContent = h.c99_fastpath ? "ON" : "Py";
+        $("sb-sched").textContent = h.schedule?.installed ? (h.schedule.schedule || "ON") : "OFF";
+        $("foot-sync").textContent = latestSync ? `Last sync ${fmtAgo(latestSync)}` : "Not indexed yet";
+
+        // Home Top-Level Cards + Subsystem Matrix
+        const usage = h.usage || {};
+        const counts = usage.counts || {};
+        const totalOps = Object.values(counts).reduce((a, b) => a + Number(b || 0), 0);
+
+        const polDesc = policy === "ane_strict"
+          ? "Zero-GPU lock (CPU_AND_NE + CPU INT8)"
+          : (policy === "balanced"
+            ? `Elastic ALL · cap ≤${gpuCap} MiB (${gpuIdleMb.toFixed(1)} MiB live)`
+            : `ANE-first · polite bursts ≤${gpuCap} MiB (${gpuIdleMb.toFixed(1)} MiB live)`);
+
+        if (activeIdxJob) {
+          const ovPct = activeIdxJob.overall_pct ?? activeIdxJob.pct;
+          $("home-status-val").textContent = activeIdxJob.turbo ? "Turbo Indexing" : "Indexing";
+          $("home-status-val").style.color = activeIdxJob.turbo ? "var(--violet)" : "var(--amber)";
+          $("home-status-sub").textContent = `${activeIdxJob.name} · ${formatIndexProgress(activeIdxJob)}`;
+          setPill(
+            "flow-badge",
+            `${activeIdxJob.turbo ? "Turbo" : "Indexing"} · ${activeIdxJob.name}${ovPct != null ? ` · ${ovPct}%` : ""}`,
+            activeIdxJob.turbo ? "violet" : "amber",
+          );
+          $("flow-last-meta").textContent = `${activeIdxJob.turbo ? "TURBO" : "INDEXING"} ${activeIdxJob.name} · ${formatIndexProgress(activeIdxJob)} · ${Math.round(activeIdxJob.elapsed_s || 0)}s`;
+        } else {
+          $("home-status-val").textContent = cpu && ws?.ready ? "CPU Active" : (linuxGpu && ws?.ready ? "GPU Active" : (ws?.is_real_ane ? (policy === "balanced" ? "Elastic Active" : "ANE Active") : (backendReady ? "Ready" : "Fallback")));
+          $("home-status-val").style.color = (ws?.is_real_ane || ((cpu || linuxGpu) && ws?.ready) || backendReady) ? "var(--green)" : "var(--amber)";
+          $("home-status-sub").textContent = polDesc;
+          if (!flowState.pulses.length) {
+            setPill("flow-badge", watchSnap.running ? `Idle · ${watchSnap.backend}` : "Idle · Watching", "ok");
+          }
+        }
+        $("home-corpus-val").textContent = totalChunks.toLocaleString();
+        $("home-corpus-sub").textContent = `${totalCode} code · ${totalDoc} doc · ${totalImg} img`;
+        $("home-mem-val").textContent = fmtBytes(totalChunks * 260);
+        $("home-mem-sub").textContent = `${fmtBytes(totalDisk)} SSD · ${roots.length} root${roots.length === 1 ? "" : "s"}`;
+        $("home-p50-val").textContent = usage.p50_ms != null ? `${usage.p50_ms} ms` : "—";
+        $("home-p50-sub").textContent = usage.p95_ms != null
+          ? `p95 ${usage.p95_ms} ms · ${counts.search || 0} searches`
+          : "Run a query to measure";
+
+        $("mx-ane").textContent = cpu
+          ? (ws?.ready ? `CPU · ${ws.torch_dtype} · ${ws.cpu_threads} threads` : "torch_cpu")
+          : linuxGpu
+          ? (ws?.ready ? `GPU · ${ws.torch_dtype} · ${ws.gpu_name || ws.gpu_device || "cuda"}` : "torch_gpu")
+          : ws?.is_real_ane
+          ? `${ws.compute_units}${ws.shared_daemon ? " · shared" : ""} (${ws.rss_mib} MiB RSS)`
+          : (probe.artifacts_ready ? `${policy === "balanced" ? "ALL" : "CPU_AND_NE"} ready (s=${probe.seq_len || 128})` : h.requested_backend);
+        $("mx-gpu").textContent = cpu ? "CPU-only worker" : linuxGpu
+          ? (ws?.gpu_memory_mib ? `${ws.gpu_name || "CUDA"} (${ws.gpu_memory_mib.allocated_mib} MiB alloc)` : "PyTorch CUDA/ROCm")
+          : policy === "ane_strict"
+          ? (ws ? "0% GPU lock verified" : "unknown (worker lazy)")
+          : `${policy === "balanced" ? "Elastic" : "Polite"} ≤${gpuCap} MiB (${gpuIdleMb.toFixed(1)} MiB now)`;
+        $("mx-gpu").style.color = policy === "ane_strict" && !ws ? "var(--fg3)" : "var(--green)";
+        $("mx-metal").textContent = metalActive ? "8-lane char4 INT8 (short burst)" : (cudaActive ? "CUDA INT8 Tensor Core" : "CPU INT8 (0 GPU)");
+        $("mx-vision").textContent = h.vision_available
+          ? (policy === "ane_strict" ? "EG2 170M CPU-only (lazy)" : `EG2 170M MLX (cap ≤${gpuCap}M, evicted idle)`)
+          : "Not installed";
+        $("mx-bm25").textContent = h.c99_fastpath ? "C99 fastpath enabled" : "Python fallback";
+        $("mx-sched").textContent = h.schedule?.installed ? `Daily ${h.schedule.schedule} (AC)` : "Disabled";
+
+        // Detect newly recorded server-side search events during poll and pulse the canvas!
+        const curSeq = Number(usage.seq || 0);
+        const qh = usage.query_history || [];
+        if (curSeq > state.lastSeenSeq) {
+          const prevSeq = state.lastSeenSeq;
+          state.lastSeenSeq = curSeq;
+          if (qh.length && prevSeq > 0) {
+            const newest = qh[0];
+            if (Number(newest.seq || 0) > prevSeq) {
+              triggerFlowPulse(newest);
+            }
+          } else if (qh.length && !state.lastFlowEvent) {
+            state.lastFlowEvent = qh[0];
+            $("btn-flow-replay").disabled = false;
+          }
+        }
+        renderHomeFeed(h);
+        if (state.view === "home") drawFlowFrame(performance.now());
+
+        // Global scope dropdown (preserve current selection)
+        const sel = $("global-scope");
+        const prev = sel.value;
+        sel.textContent = "";
+        const optAll = document.createElement("option");
+        optAll.value = "all";
+        optAll.textContent = `All Workspaces (${roots.length})`;
+        sel.appendChild(optAll);
+        for (const r of roots) {
+          const o = document.createElement("option");
+          o.value = r.name;
+          o.textContent = r.is_home ? `${r.name} (--home)` : r.name;
+          sel.appendChild(o);
+        }
+        if ([...sel.options].some((o) => o.value === prev)) sel.value = prev;
+
+        // Avoid clobbering focused inputs during background poll
+        if (fromPoll && state.view === "automation") return;
+
+        // Indexes table
+        const tbody = $("idx-tbody");
+        tbody.textContent = "";
+        const pinned = h.mode === "pinned";
+        $("btn-add-home").disabled = pinned;
+        $("btn-add-root").disabled = pinned;
+        $("root-path-input").disabled = pinned;
+        $("root-alias-input").disabled = pinned;
+
+        for (const r of roots) {
+          const tr = document.createElement("tr");
+          const m = r.manifest;
+          const idxJob = r.indexing || null;
+          const idxErr = r.index_error || null;
+          const active = Number(m?.active_chunks || 0);
+          const tombs = Number(m?.tombstones || 0);
+          const total = Math.max(1, active + tombs);
+          const freshPct = m ? Math.round((active / total) * 100) : 0;
+          const tombPct = m ? Math.round((tombs / total) * 100) : 0;
+
+          const tdRoot = document.createElement("td");
+          tdRoot.className = "num";
+          tdRoot.style.fontWeight = "600";
+          tdRoot.textContent = r.is_home ? `${r.name} (--home)` : r.name;
+
+          const tdPath = document.createElement("td");
+          tdPath.className = "num";
+          tdPath.style.color = "var(--fg2)";
+          tdPath.textContent = r.path;
+
+          const tdChunks = document.createElement("td");
+          tdChunks.className = "r num";
+          tdChunks.textContent = m
+            ? `${active.toLocaleString()} (${m.counts?.code || 0}c / ${m.counts?.doc || 0}d / ${m.counts?.image || 0}i)`
+            : (idxJob ? formatIndexProgress(idxJob) : "—");
+
+          const tdSize = document.createElement("td");
+          tdSize.className = "r num";
+          tdSize.textContent = `${fmtBytes(active * 260)} / ${fmtBytes(Number(r.index_disk_bytes || 0))}`;
+
+          const tdSync = document.createElement("td");
+          tdSync.className = "num";
+          if (idxJob) {
+            tdSync.style.color = "var(--amber)";
+            tdSync.textContent = idxJob.state === "indexing"
+              ? `Indexing… (${Math.round(idxJob.elapsed_s || 0)}s)`
+              : "Queued…";
+          } else if (idxErr) {
+            tdSync.style.color = "var(--red)";
+            tdSync.title = idxErr;
+            tdSync.textContent = "Sync failed";
+          } else {
+            tdSync.style.color = "var(--fg2)";
+            tdSync.textContent = m ? fmtAgo(m.updated_at) : "pending";
+          }
+
+          const tdFresh = document.createElement("td");
+          tdFresh.className = "num";
+          if (idxJob) {
+            const prog = document.createElement("progress");
+            prog.className = `idx-progress${idxJob.turbo ? " turbo" : ""}`;
+            prog.max = 100;
+            prog.setAttribute("aria-label", `Indexing progress for ${r.name}`);
+            if (idxJob.overall_pct != null && idxJob.overall_pct > 0) {
+              prog.value = idxJob.overall_pct;
+            }
+            const lbl = document.createElement("span");
+            lbl.style.color = idxJob.turbo ? "var(--violet)" : "var(--amber)";
+            const stg = idxJob.stage_idx && idxJob.stage_count ? `S${idxJob.stage_idx}/${idxJob.stage_count} ` : "";
+            const ov = idxJob.overall_pct != null ? `${idxJob.overall_pct}%` : (idxJob.phase || "indexing");
+            lbl.textContent = `${stg}${ov}`;
+            tdFresh.append(prog, lbl);
+          } else {
+            const bar = document.createElement("span");
+            bar.className = "fresh-bar";
+            const okSeg = document.createElement("span");
+            okSeg.className = "ok-seg";
+            okSeg.style.width = `${freshPct}%`;
+            const tSeg = document.createElement("span");
+            tSeg.className = "tomb-seg";
+            tSeg.style.width = `${tombPct}%`;
+            bar.append(okSeg, tSeg);
+            const lbl = document.createElement("span");
+            if (idxErr) {
+              lbl.style.color = "var(--red)";
+              lbl.title = idxErr;
+              lbl.textContent = "error";
+            } else {
+              lbl.style.color = m ? "var(--fg2)" : "var(--fg3)";
+              lbl.textContent = m ? `${tombPct}% tomb` : "unbuilt";
+            }
+            tdFresh.append(bar, lbl);
+          }
+
+          const tdAct = document.createElement("td");
+          tdAct.className = "r";
+          const wrap = document.createElement("div");
+          wrap.className = "form-row";
+          wrap.style.justifyContent = "flex-end";
+
+          if (idxJob) {
+            const bStop = document.createElement("button");
+            bStop.type = "button";
+            bStop.className = "xs danger";
+            bStop.disabled = Boolean(idxJob.cancelling);
+            bStop.textContent = idxJob.cancelling ? "Stopping…" : "Stop";
+            bStop.addEventListener("click", () => cancelSync(r.name));
+            wrap.append(bStop);
+          } else {
+            const bSync = document.createElement("button");
+            bSync.type = "button";
+            bSync.className = "xs";
+            bSync.textContent = turboEnabled ? "⚡ Sync" : "Sync";
+            bSync.addEventListener("click", () => runSync(r.name, false));
+
+            const bComp = document.createElement("button");
+            bComp.type = "button";
+            bComp.className = "xs";
+            bComp.textContent = "Compact";
+            bComp.addEventListener("click", () => runSync(r.name, true));
+
+            wrap.append(bSync, bComp);
+          }
+          if (!pinned) {
+            const bRm = document.createElement("button");
+            bRm.type = "button";
+            bRm.className = "xs danger";
+            bRm.textContent = "Remove";
+            let armTimer = null;
+            bRm.addEventListener("click", () => {
+              if (!bRm.classList.contains("armed")) {
+                bRm.classList.add("armed");
+                bRm.textContent = "Confirm?";
+                armTimer = setTimeout(() => {
+                  bRm.classList.remove("armed");
+                  bRm.textContent = "Remove";
+                }, 3000);
+              } else {
+                clearTimeout(armTimer);
+                removeRoot(r.name);
+              }
+            });
+            wrap.appendChild(bRm);
+          }
+          tdAct.appendChild(wrap);
+          tr.append(tdRoot, tdPath, tdChunks, tdSize, tdSync, tdFresh, tdAct);
+          tbody.appendChild(tr);
+        }
+
+        // Performance KPIs + History + Hot roots
+        $("kpi-p50").textContent = usage.p50_ms != null ? `${usage.p50_ms} ms` : "—";
+        $("kpi-p95").textContent = usage.p95_ms != null ? `p95: ${usage.p95_ms} ms · ${counts.search || 0} searches` : "Run a search to record";
+        $("kpi-chunks").textContent = totalChunks.toLocaleString();
+        $("kpi-roots-sub").textContent = `${totalCode}c · ${totalDoc}d · ${totalImg}i across ${roots.length} root(s)`;
+        $("kpi-mem").textContent = fmtBytes(totalChunks * 260);
+        $("kpi-disk").textContent = `${fmtBytes(totalDisk)} on SSD`;
+        $("perf-total-ops").textContent = `${totalOps} ops`;
+        $("perf-artifacts").textContent = (cpu || linuxGpu)
+          ? ((probe.torch_cpu?.snapshot_cached || probe.torch_gpu?.snapshot_cached) ? "EG2 cached" : "EG2 uncached")
+          : probe.artifacts_ready
+          ? `EG2 s=${probe.seq_len || 128}${h.vision_available ? " · Vision MLX" : ""}`
+          : "not exported";
+
+        const hist = $("perf-hist");
+        hist.textContent = "";
+        if (!qh.length) {
+          const d = document.createElement("div");
+          d.style.color = "var(--fg3)";
+          d.textContent = "Run searches in Home or Search to populate chip-segmented latency bars.";
+          hist.appendChild(d);
+        } else {
+          const stageSums = qh.map((x) => {
+            const tm = x.timings || {};
+            return Number(tm.encode_ms || 0) + Number(tm.gallery_ms || 0) + Number(tm.bm25_ms || 0) + Number(tm.rerank_ms || 0) + Number(tm.grep_ms || 0);
+          });
+          const maxStage = Math.max(5, ...stageSums);
+          for (const item of qh) {
+            const row = document.createElement("div");
+            row.className = "hist-row";
+            const qEl = document.createElement("span");
+            qEl.className = "hist-q";
+            const tm = item.timings || {};
+            const a = Number(tm.encode_ms || 0);
+            const m = Number(tm.gallery_ms || 0);
+            const c = Number(tm.bm25_ms || 0) + Number(tm.rerank_ms || 0) + Number(tm.grep_ms || 0);
+            const isCold = Number(item.total_ms || 0) > Math.max(250, (a + m + c) * 5);
+            qEl.textContent = `[${item.namespace && item.namespace !== "all" ? item.namespace : item.kind}] ${item.query}`;
+            const trk = document.createElement("div");
+            trk.className = "wf-track";
+            const s1 = document.createElement("div"); s1.className = "wf-seg ane"; s1.style.width = `${(a / maxStage) * 100}%`;
+            const s2 = document.createElement("div"); s2.className = "wf-seg metal"; s2.style.width = `${(m / maxStage) * 100}%`;
+            const s3 = document.createElement("div"); s3.className = "wf-seg cpu"; s3.style.width = `${(c / maxStage) * 100}%`;
+            trk.append(s1, s2, s3);
+            const msEl = document.createElement("span");
+            msEl.style.textAlign = "right";
+            msEl.textContent = isCold ? `${(a + m + c).toFixed(1)}ms*` : `${Number(item.total_ms).toFixed(2)} ms`;
+            if (isCold) msEl.title = `Includes one-time Core ML worker cold boot (${Number(item.total_ms).toFixed(0)} ms total)`;
+            row.append(qEl, trk, msEl);
+            hist.appendChild(row);
+          }
+        }
+
+        const hot = $("hot-roots");
+        hot.textContent = "";
+        const rh = Object.entries(usage.root_hits || {});
+        if (!rh.length) {
+          hot.textContent = "No workspace query traffic yet.";
+        } else {
+          const maxH = Math.max(1, ...rh.map(([, v]) => Number(v)));
+          for (const [rname, hits] of rh) {
+            const row = document.createElement("div");
+            row.className = "hist-row";
+            const rn = document.createElement("span"); rn.textContent = rname;
+            const trk = document.createElement("div"); trk.className = "wf-track";
+            const seg = document.createElement("div"); seg.className = "wf-seg ane"; seg.style.width = `${(hits / maxH) * 100}%`;
+            trk.appendChild(seg);
+            const cnt = document.createElement("span"); cnt.style.textAlign = "right"; cnt.textContent = `${hits} hits`;
+            row.append(rn, trk, cnt);
+            hot.appendChild(row);
+          }
+        }
+
+        // Automation & Tuning
+        const sched = h.schedule || {};
+        $("btn-sched-remove").disabled = !sched.installed;
+        const rep = h.last_maintenance || sched.last_report;
+        $("last-maint-box").textContent = rep
+          ? JSON.stringify(rep, null, 2)
+          : "No maintenance report recorded yet.";
+
+        const tuning = h.tuning || {};
+        if (!fromPoll) {
+          if (tuning.compute_policy) $("tune-policy").value = String(tuning.compute_policy);
+          if (tuning.gpu_cache_limit_mb) $("tune-gpucap").value = String(tuning.gpu_cache_limit_mb);
+          if (tuning.max_image_mb != null && $("tune-imgmb")) $("tune-imgmb").value = String(tuning.max_image_mb);
+          if (tuning.compact_threshold_pct) $("tune-compact").value = String(tuning.compact_threshold_pct);
+          if (tuning.max_loaded_roots) $("tune-lru").value = String(tuning.max_loaded_roots);
+          if (tuning.watch_debounce_s != null && $("tune-debounce")) $("tune-debounce").value = String(tuning.watch_debounce_s);
+          if ($("tune-turbo")) $("tune-turbo").checked = Boolean(tuning.turbo_indexing);
+          if ($("tune-watch")) $("tune-watch").checked = tuning.live_watch !== false;
+        }
+        const cp = h.config_paths || {};
+        $("config-paths-box").textContent =
+          `roots:     ${cp.roots_file || "—"}\nsettings:  ${cp.settings_file || "—"}\ncache:     ${cp.cache_dir || "—"}\nartifacts: ${probe.artifacts_dir || "—"}`;
+      }
+
+      async function refreshHealth(fromPoll = false) {
+        try {
+          renderHealth(await api("/api/health"), fromPoll);
+        } catch (err) {
+          if (!fromPoll) showToast(`Health check failed: ${err.message}`, true);
+        }
+      }
+
+      /* ================= SEARCH RESULTS & MULTIMODAL INSPECTOR ================= */
+      function renderResults(items, metaText) {
+        state.results = items;
+        state.selectedIdx = items.length ? 0 : -1;
+        $("results-count").textContent = `${items.length} match${items.length === 1 ? "" : "es"}`;
+        $("results-backend").textContent = metaText;
+
+        const list = $("results-list");
+        list.textContent = "";
+        if (!items.length) {
+          const em = document.createElement("div");
+          em.className = "empty-pane";
+          em.textContent = "No matching spans or images found.";
+          list.appendChild(em);
+          return;
+        }
+
+        items.forEach((h, idx) => {
+          const row = document.createElement("div");
+          row.className = "hit-row";
+          row.id = `hit-${idx}`;
+          row.setAttribute("role", "option");
+          row.setAttribute("aria-selected", String(idx === 0));
+
+          const top = document.createElement("div");
+          top.className = "hit-row-top";
+
+          const fw = document.createElement("div");
+          fw.className = "hit-file-wrap";
+
+          if (h.namespace === "image") {
+            const tag = document.createElement("span");
+            tag.className = "ns-tag image";
+            tag.textContent = "IMG";
+            fw.appendChild(tag);
+          } else if (h.namespace === "doc") {
+            const tag = document.createElement("span");
+            tag.className = "ns-tag doc";
+            tag.textContent = "DOC";
+            fw.appendChild(tag);
+          }
+
+          const file = document.createElement("div");
+          file.className = "hit-file";
+          const rdim = document.createElement("span");
+          rdim.className = "rdim";
+          rdim.textContent = `${h.root}/`;
+          const loc = h.namespace === "image"
+            ? h.path
+            : (h.end_line ? `${h.path}:${h.start_line}-${h.end_line}` : `${h.path}:${h.start_line}`);
+          file.append(rdim, document.createTextNode(loc));
+          fw.appendChild(file);
+
+          const sc = document.createElement("div");
+          sc.className = "hit-scores";
+          if (h.cos_768 != null) {
+            const hi = document.createElement("span");
+            hi.className = "hi";
+            hi.textContent = Number(h.cos_768).toFixed(3);
+            sc.append("cos ", hi);
+          } else {
+            sc.textContent = `L${h.start_line}`;
+          }
+
+          top.append(fw, sc);
+          const snip = document.createElement("div");
+          snip.className = "hit-snip";
+          snip.textContent = h.namespace === "image"
+            ? `${h.width || "?"}×${h.height || "?"} ${h.format || "IMG"} · ${fmtBytes(h.size || 0)}`
+            : (h.preview || "");
+
+          row.append(top, snip);
+          row.addEventListener("click", () => selectHit(idx, true));
+          list.appendChild(row);
+        });
+
+        list.setAttribute("aria-activedescendant", "hit-0");
+        loadInspectorForHit(items[0]);
+      }
+
+      function selectHit(idx, loadNow = true) {
+        if (!state.results.length) return;
+        idx = Math.max(0, Math.min(state.results.length - 1, idx));
+        state.selectedIdx = idx;
+        for (let i = 0; i < state.results.length; i++) {
+          const el = $(`hit-${i}`);
+          if (el) el.setAttribute("aria-selected", String(i === idx));
+        }
+        const activeEl = $(`hit-${idx}`);
+        if (activeEl) {
+          $("results-list").setAttribute("aria-activedescendant", activeEl.id);
+          activeEl.scrollIntoView({ block: "nearest" });
+        }
+        if (loadNow) loadInspectorForHit(state.results[idx]);
+      }
+
+      function appendHighlighted(parent, text, terms) {
+        if (!terms.length) {
+          parent.textContent = text;
+          return;
+        }
+        const escaped = terms.map((t) => t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+        const rx = new RegExp(`(${escaped.join("|")})`, "ig");
+        let last = 0;
+        let m;
+        while ((m = rx.exec(text)) !== null) {
+          if (m.index > last) parent.appendChild(document.createTextNode(text.slice(last, m.index)));
+          const mk = document.createElement("mark");
+          mk.textContent = m[0];
+          parent.appendChild(mk);
+          last = rx.lastIndex;
+          if (m[0].length === 0) rx.lastIndex++;
+        }
+        if (last < text.length) parent.appendChild(document.createTextNode(text.slice(last)));
+      }
+
+      function renderImageInspector(hit) {
+        state.activeInspector = {
+          kind: "image",
+          root: hit.root,
+          path: hit.path,
+          width: hit.width,
+          height: hit.height,
+          format: hit.format,
+          size: hit.size,
+          cos_768: hit.cos_768,
+        };
+
+        const crumbs = $("insp-crumbs");
+        crumbs.textContent = "";
+        const rd = document.createElement("span");
+        rd.className = "root-dim";
+        rd.textContent = `${hit.root} / `;
+        const pt = document.createTextNode(hit.path);
+        const ld = document.createElement("span");
+        ld.className = "lines-dim num";
+        ld.textContent = `${hit.width || "?"}×${hit.height || "?"} ${hit.format || "IMG"}`;
+        crumbs.append(rd, pt, ld);
+
+        $("btn-copy-path").textContent = "Copy path";
+        $("btn-copy-path").disabled = false;
+        $("btn-copy-code").disabled = true;
+        $("insp-expand-top").hidden = true;
+        $("insp-expand-bottom").hidden = true;
+
+        const body = $("insp-body");
+        body.textContent = "";
+
+        const wrap = document.createElement("div");
+        wrap.className = "img-preview-wrap";
+
+        const frame = document.createElement("div");
+        frame.className = "img-frame";
+
+        const img = document.createElement("img");
+        img.id = "insp-image";
+        img.src = imageUrl(hit.root, hit.path);
+        img.alt = `${hit.root}/${hit.path}`;
+        img.addEventListener("error", () => {
+          frame.textContent = "";
+          const err = document.createElement("div");
+          err.style.color = "var(--red)";
+          err.textContent = `Could not load image preview for ${hit.root}/${hit.path}`;
+          frame.appendChild(err);
+        });
+        frame.appendChild(img);
+
+        const metaGrid = document.createElement("div");
+        metaGrid.className = "img-meta-grid";
+        const pairs = [
+          ["Dimensions", `${hit.width || "?"} × ${hit.height || "?"} px`],
+          ["Format", String(hit.format || "IMAGE")],
+          ["File Size", fmtBytes(hit.size || 0)],
+          ["768D Cosine", hit.cos_768 != null ? Number(hit.cos_768).toFixed(4) : "—"],
+        ];
+        for (const [k, v] of pairs) {
+          const card = document.createElement("div");
+          card.className = "img-meta-card";
+          const kl = document.createElement("div");
+          kl.className = "label";
+          kl.textContent = k;
+          const vl = document.createElement("div");
+          vl.className = "img-meta-val";
+          vl.textContent = v;
+          card.append(kl, vl);
+          metaGrid.appendChild(card);
+        }
+
+        wrap.append(frame, metaGrid);
+        body.appendChild(wrap);
+      }
+
+      async function loadInspector(root, path, matchStart, matchEnd, viewStart, viewEnd) {
+        try {
+          const data = await api("/api/read", {
+            method: "POST",
+            body: JSON.stringify({ root, path, start_line: viewStart, end_line: viewEnd }),
+          });
+          state.activeInspector = {
+            kind: "text",
+            root: data.root,
+            path: data.path,
+            matchStart,
+            matchEnd,
+            startLine: data.start_line,
+            endLine: data.end_line,
+            totalLines: data.total_lines,
+            rawContent: data.content || "",
+          };
+
+          const crumbs = $("insp-crumbs");
+          crumbs.textContent = "";
+          const rd = document.createElement("span");
+          rd.className = "root-dim";
+          rd.textContent = `${data.root} / `;
+          const pt = document.createTextNode(data.path);
+          const ld = document.createElement("span");
+          ld.className = "lines-dim num";
+          ld.textContent = `L${data.start_line}–${data.end_line} / ${data.total_lines}`;
+          crumbs.append(rd, pt, ld);
+
+          $("btn-copy-path").textContent = "Copy path:line";
+          $("btn-copy-path").disabled = false;
+          $("btn-copy-code").disabled = false;
+          $("insp-expand-top").hidden = data.start_line <= 1;
+          $("insp-expand-bottom").hidden = data.end_line >= data.total_lines;
+
+          const body = $("insp-body");
+          body.textContent = "";
+          const lines = (data.content || "").split("\n");
+          for (const rawLine of lines) {
+            const sep = rawLine.indexOf(": ");
+            const lnNum = sep > 0 ? Number(rawLine.slice(0, sep)) : 0;
+            const codeText = sep > 0 ? rawLine.slice(sep + 2) : rawLine;
+            const div = document.createElement("div");
+            div.className = "code-line" + (lnNum >= matchStart && lnNum <= matchEnd ? " matched" : "");
+            const g = document.createElement("span");
+            g.className = "code-gutter";
+            g.textContent = lnNum ? String(lnNum) : "";
+            const ct = document.createElement("span");
+            ct.className = "code-text";
+            appendHighlighted(ct, codeText, state.queryTerms);
+            div.append(g, ct);
+            body.appendChild(div);
+          }
+        } catch (err) {
+          showToast(`Read failed: ${err.message}`, true);
+        }
+      }
+
+      function loadInspectorForHit(hit) {
+        if (!hit) return;
+        if (hit.namespace === "image") {
+          renderImageInspector(hit);
+          return;
+        }
+        const ms = Number(hit.start_line || 1);
+        const me = Number(hit.end_line || ms);
+        const vs = Math.max(1, ms - 8);
+        const ve = Math.max(vs + 45, me + 12);
+        loadInspector(hit.root, hit.path, ms, me, vs, ve);
+      }
+
+      async function executeSearch({ queryOverride = null, nsOverride = null, stayOnHome = false } = {}) {
+        const q = (queryOverride != null ? queryOverride : $("query-input").value).trim();
+        if (!q) return;
+        const ns = nsOverride != null ? nsOverride : $("ns-select").value;
+        $("query-input").value = q;
+        $("home-query-input").value = q;
+        $("ns-select").value = ns;
+        $("home-ns-select").value = ns;
+
+        state.queryTerms = [...new Set(q.split(/[^A-Za-z0-9_]+/).filter((w) => w.length >= 3))].slice(0, 8);
+        const btn = stayOnHome ? $("btn-home-search") : $("btn-search");
+        const prevTxt = btn.textContent;
+        btn.disabled = true;
+        btn.textContent = "…";
+        try {
+          if (state.mode === "semantic" || stayOnHome) {
+            const data = await api("/api/search", {
+              method: "POST",
+              body: JSON.stringify({
+                query: q,
+                scope: $("global-scope").value,
+                namespace: ns,
+                k: Number($("k-select").value),
+              }),
+            });
+            const items = data.results || [];
+            const skipped = data.skipped_indexing_roots || [];
+            renderWaterfall(data.timings_ms);
+            const skipNote = skipped.length ? ` · indexing: ${skipped.join(", ")}` : "";
+            renderResults(items, `${data.backend || ""} · ${data.gallery_backend || ""}${skipNote}`);
+            if (skipped.length && !items.length) {
+              showToast(`Still indexing ${skipped.join(", ")} — ready workspaces will appear as soon as indexed.`);
+            }
+
+            const hitNs = {};
+            for (const it of items) hitNs[it.namespace || "code"] = (hitNs[it.namespace || "code"] || 0) + 1;
+            state.homeMatches = { query: q, items };
+            triggerFlowPulse({
+              kind: "search",
+              query: q,
+              namespace: ns,
+              hits: items.length,
+              hit_namespaces: hitNs,
+              total_ms: data.timings_ms?.total_ms || 0,
+              timings: data.timings_ms,
+            });
+          } else {
+            const data = await api("/api/grep", {
+              method: "POST",
+              body: JSON.stringify({
+                pattern: q,
+                scope: $("global-scope").value,
+                max_results: Number($("k-select").value) * 3,
+              }),
+            });
+            renderWaterfall({ grep_ms: data.elapsed_ms, total_ms: data.elapsed_ms });
+            const norm = (data.matches || []).map((m) => ({
+              root: m.root,
+              path: m.path,
+              namespace: "code",
+              start_line: m.line,
+              end_line: m.line,
+              preview: m.text,
+            }));
+            renderResults(norm, `grep (${data.engine})`);
+            triggerFlowPulse({
+              kind: "grep",
+              query: q,
+              namespace: "grep",
+              hits: norm.length,
+              total_ms: data.elapsed_ms || 0,
+              timings: { grep_ms: data.elapsed_ms || 0 },
+            });
+          }
+          await refreshHealth(false);
+        } catch (err) {
+          showToast(`Search failed: ${err.message}`, true);
+        } finally {
+          btn.disabled = false;
+          btn.textContent = prevTxt;
+        }
+      }
+
+      async function runSync(scope, compact) {
+        try {
+          const turbo = Boolean(state.health?.tuning?.turbo_indexing);
+          const res = await api("/api/sync", { method: "POST", body: JSON.stringify({ scope, compact, async: true, turbo }) });
+          const n = (res.queued || []).length;
+          const modeTxt = turbo ? "Turbo GPU indexing" : (compact ? "Compacting" : "Indexing");
+          showToast(n > 0 ? `${modeTxt} ${scope} in background…` : `${scope} is already indexing.`);
+          await refreshHealth(false);
+        } catch (err) {
+          showToast(`Sync failed: ${err.message}`, true);
+        }
+      }
+
+      async function cancelSync(rootName) {
+        try {
+          const res = await api("/api/sync/cancel", { method: "POST", body: JSON.stringify({ root: rootName }) });
+          const n = (res.cancelled || []).length;
+          showToast(n > 0 ? `Stopping ${rootName} cleanly…` : `${rootName} is not currently indexing.`);
+          await refreshHealth(false);
+        } catch (err) {
+          showToast(`Stop failed: ${err.message}`, true);
+        }
+      }
+
+      async function setTurboIndexing(enabled) {
+        try {
+          const res = await api("/api/tuning", { method: "POST", body: JSON.stringify({ turbo_indexing: Boolean(enabled) }) });
+          showToast(
+            res.turbo_indexing
+              ? "Turbo Indexing ON — bulk syncs will use Metal GPU (~1,000 chunks/s) and evict to 0 MiB when done."
+              : "Turbo Indexing OFF — bulk syncs will run strictly on isolated ANE."
+          );
+          await refreshHealth(false);
+        } catch (err) {
+          showToast(`Turbo toggle failed: ${err.message}`, true);
+          await refreshHealth(false);
+        }
+      }
+
+      async function setLiveWatch(enabled) {
+        try {
+          const res = await api("/api/tuning", { method: "POST", body: JSON.stringify({ live_watch: Boolean(enabled) }) });
+          showToast(
+            res.live_watch
+              ? `Live Watch ON — edits will sync in place (${res.watch_debounce_s}s debounce, 0% GPU).`
+              : "Live Watch paused — indexes will update on manual Sync or nightly maintenance."
+          );
+          await refreshHealth(false);
+        } catch (err) {
+          showToast(`Live Watch toggle failed: ${err.message}`, true);
+          await refreshHealth(false);
+        }
+      }
+
+      async function removeRoot(name) {
+        try {
+          await api("/api/roots/remove", { method: "POST", body: JSON.stringify({ name }) });
+          showToast(`Removed '${name}'.`);
+          await refreshHealth();
+        } catch (err) {
+          showToast(`Remove failed: ${err.message}`, true);
+        }
+      }
+
+      // Navigation & Hash routing
+      $("brand-home").addEventListener("click", () => setView("home"));
+      for (const b of document.querySelectorAll(".nav-btn")) {
+        b.addEventListener("click", () => setView(b.dataset.view));
+      }
+      window.addEventListener("hashchange", () => setView(location.hash.replace(/^#\/?/, "") || "home", false));
+
+      // Home actions
+      $("home-search-form").addEventListener("submit", (e) => {
+        e.preventDefault();
+        executeSearch({
+          queryOverride: $("home-query-input").value,
+          nsOverride: $("home-ns-select").value,
+          stayOnHome: true,
+        });
+      });
+      $("btn-flow-replay").addEventListener("click", () => {
+        if (state.lastFlowEvent) triggerFlowPulse(state.lastFlowEvent);
+      });
+      $("btn-flow-probe").addEventListener("click", () => {
+        executeSearch({
+          queryOverride: "Apple Neural Engine Metal char4 multimodal search",
+          nsOverride: "all",
+          stayOnHome: true,
+        });
+      });
+      $("btn-flow-open-search").addEventListener("click", () => setView("search"));
+      for (const pb of document.querySelectorAll(".pol-btn")) {
+        pb.addEventListener("click", async () => {
+          const pol = pb.dataset.policy;
+          try {
+            const res = await api("/api/tuning", { method: "POST", body: JSON.stringify({ compute_policy: pol }) });
+            showToast(`Compute policy: ${res.compute_policy} (GPU cap ≤${res.gpu_cache_limit_mb} MiB)`);
+            await refreshHealth(false);
+          } catch (err) {
+            showToast(`Policy switch failed: ${err.message}`, true);
+          }
+        });
+      }
+
+      // Search events (native form submit preserves Safari/CJK IME composition)
+      $("search-form").addEventListener("submit", (e) => {
+        e.preventDefault();
+        executeSearch();
+      });
+
+      function setMode(m) {
+        state.mode = m;
+        $("mode-semantic").setAttribute("aria-pressed", String(m === "semantic"));
+        $("mode-grep").setAttribute("aria-pressed", String(m === "grep"));
+        $("ns-select").style.display = m === "semantic" ? "" : "none";
+      }
+      $("mode-semantic").addEventListener("click", () => setMode("semantic"));
+      $("mode-grep").addEventListener("click", () => setMode("grep"));
+
+      $("btn-wf-scale").addEventListener("click", () => {
+        state.wfFixed = !state.wfFixed;
+        $("btn-wf-scale").textContent = state.wfFixed ? "Fixed 25ms" : "Relative";
+        if (state.lastTimings) renderWaterfall(state.lastTimings);
+      });
+
+      for (const chip of document.querySelectorAll(".quick-q")) {
+        chip.addEventListener("click", () => {
+          setMode("semantic");
+          executeSearch({
+            queryOverride: chip.dataset.q || "",
+            nsOverride: chip.dataset.ns || "all",
+            stayOnHome: false,
+          });
+        });
+      }
+
+      // Inspector expand & copy
+      $("btn-more-above").addEventListener("click", () => {
+        const cur = state.activeInspector;
+        if (!cur || cur.kind !== "text") return;
+        loadInspector(cur.root, cur.path, cur.matchStart, cur.matchEnd, Math.max(1, cur.startLine - 20), cur.endLine);
+      });
+      $("btn-more-below").addEventListener("click", () => {
+        const cur = state.activeInspector;
+        if (!cur || cur.kind !== "text") return;
+        loadInspector(cur.root, cur.path, cur.matchStart, cur.matchEnd, cur.startLine, Math.min(cur.totalLines, cur.endLine + 20));
+      });
+      $("btn-copy-path").addEventListener("click", async () => {
+        const cur = state.activeInspector;
+        if (!cur) return;
+        const txt = cur.kind === "image"
+          ? `${cur.root}/${cur.path}`
+          : `${cur.root}/${cur.path}:${cur.matchStart}-${cur.matchEnd}`;
+        try { await navigator.clipboard.writeText(txt); showToast(`Copied ${txt}`); } catch { showToast("Clipboard unavailable", true); }
+      });
+      $("btn-copy-code").addEventListener("click", async () => {
+        const cur = state.activeInspector;
+        if (!cur || cur.kind !== "text") return;
+        try { await navigator.clipboard.writeText(cur.rawContent); showToast("Copied code lines"); } catch { showToast("Clipboard unavailable", true); }
+      });
+
+      // Draggable 40/60 split persisted in localStorage
+      const splitPane = $("split-pane");
+      const resultsPane = $("results-pane");
+      const splitter = $("splitter");
+      const savedPct = Number(localStorage.getItem("ane_split_pct") || 0);
+      if (savedPct >= 22 && savedPct <= 68) resultsPane.style.width = `${savedPct}%`;
+      let dragging = false;
+      splitter.addEventListener("pointerdown", (e) => {
+        dragging = true;
+        splitter.classList.add("dragging");
+        splitter.setPointerCapture(e.pointerId);
+      });
+      splitter.addEventListener("pointermove", (e) => {
+        if (!dragging) return;
+        const rect = splitPane.getBoundingClientRect();
+        const pct = Math.max(22, Math.min(68, ((e.clientX - rect.left) / rect.width) * 100));
+        resultsPane.style.width = `${pct.toFixed(1)}%`;
+        localStorage.setItem("ane_split_pct", pct.toFixed(1));
+      });
+      const stopDrag = () => { dragging = false; splitter.classList.remove("dragging"); };
+      splitter.addEventListener("pointerup", stopDrag);
+      splitter.addEventListener("pointercancel", stopDrag);
+
+      // Keyboard navigation
+      document.addEventListener("keydown", (e) => {
+        const tag = document.activeElement?.tagName;
+        const editing = tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || document.activeElement?.isContentEditable;
+        if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+          e.preventDefault();
+          setView("search");
+          $("query-input").focus();
+          $("query-input").select();
+          return;
+        }
+        if ((e.metaKey || e.ctrlKey) && e.key === "Enter" && state.activeInspector) {
+          e.preventDefault();
+          $("btn-copy-path").click();
+          return;
+        }
+        if (e.key === "Escape") {
+          setView("search");
+          $("query-input").focus();
+          return;
+        }
+        if (editing || e.metaKey || e.ctrlKey || e.altKey) return;
+
+        if (e.key === "/") {
+          e.preventDefault();
+          setView("search");
+          $("query-input").focus();
+        } else if (e.key === "1") setView("home");
+        else if (e.key === "2") setView("search");
+        else if (e.key === "3") setView("indexes");
+        else if (e.key === "4") setView("performance");
+        else if (e.key === "5") setView("automation");
+        else if (state.view === "search" && (e.key === "j" || e.key === "ArrowDown")) {
+          e.preventDefault();
+          selectHit(state.selectedIdx + 1, true);
+        } else if (state.view === "search" && (e.key === "k" || e.key === "ArrowUp")) {
+          e.preventDefault();
+          selectHit(state.selectedIdx - 1, true);
+        } else if (state.view === "search" && e.key === "Enter" && state.selectedIdx >= 0) {
+          e.preventDefault();
+          loadInspectorForHit(state.results[state.selectedIdx]);
+        }
+      });
+
+      // Roots, Maintenance, Schedule, Tuning, Bench, MCP snippet tabs
+      $("btn-top-sync").addEventListener("click", () => runSync("all", false));
+      $("btn-idx-sync-all").addEventListener("click", () => runSync("all", false));
+      $("btn-idx-refresh").addEventListener("click", () => refreshHealth(false));
+
+      $("add-root-form").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const path = $("root-path-input").value.trim();
+        const name = $("root-alias-input").value.trim() || undefined;
+        if (!path) return;
+        try {
+          const res = await api("/api/roots/add", { method: "POST", body: JSON.stringify({ path, name }) });
+          $("root-path-input").value = "";
+          $("root-alias-input").value = "";
+          showToast(res.indexing_queued ? `Registered '${res.added.name}' — indexing started…` : `Registered '${res.added.name}'.`);
+          await refreshHealth();
+        } catch (err) {
+          showToast(`Add failed: ${err.message}`, true);
+        }
+      });
+
+      $("btn-add-home").addEventListener("click", async () => {
+        try {
+          const res = await api("/api/roots/add", { method: "POST", body: JSON.stringify({ home: true }) });
+          showToast(res.indexing_queued ? `Enabled --home mode as '${res.added.name}' — indexing started…` : `Enabled --home mode as '${res.added.name}'.`);
+          await refreshHealth();
+        } catch (err) {
+          showToast(`Failed: ${err.message}`, true);
+        }
+      });
+
+      $("btn-maintain-now").addEventListener("click", async () => {
+        const b = $("btn-maintain-now");
+        b.disabled = true;
+        b.textContent = "Running…";
+        try {
+          const rep = await api("/api/maintain", { method: "POST", body: JSON.stringify({ allow_battery: true, compact: true }) });
+          showToast(`Maintained ${rep.roots_processed || 0} root(s) in ${rep.total_s}s.`);
+          await refreshHealth();
+        } catch (err) {
+          showToast(`Maintain failed: ${err.message}`, true);
+        } finally {
+          b.disabled = false;
+          b.textContent = "Maintain Now";
+        }
+      });
+
+      $("sched-form").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        try {
+          const res = await api("/api/schedule", {
+            method: "POST",
+            body: JSON.stringify({
+              action: "install",
+              hour: Number($("sched-hour").value),
+              minute: Number($("sched-min").value),
+              ac_only: true,
+            }),
+          });
+          showToast(res.loaded === false ? "Schedule saved. Check the user service manager to activate it." : `Scheduled at ${res.schedule}.`);
+          await refreshHealth();
+        } catch (err) {
+          showToast(`Schedule error: ${err.message}`, true);
+        }
+      });
+
+      $("btn-sched-remove").addEventListener("click", async () => {
+        try {
+          await api("/api/schedule", { method: "POST", body: JSON.stringify({ action: "uninstall" }) });
+          showToast("Disabled nightly schedule.");
+          await refreshHealth();
+        } catch (err) {
+          showToast(`Disable failed: ${err.message}`, true);
+        }
+      });
+
+      // Progressive fallback for browsers without native <input type="checkbox" switch> (Chromium/Firefox)
+      if (!("switch" in HTMLInputElement.prototype)) {
+        for (const sw of document.querySelectorAll('input[type="checkbox"][switch]')) {
+          sw.classList.add("switch-fallback");
+          sw.setAttribute("role", "switch");
+        }
+      }
+      if ($("home-turbo-switch")) {
+        $("home-turbo-switch").addEventListener("change", (e) => setTurboIndexing(e.target.checked));
+      }
+      if ($("idx-turbo-switch")) {
+        $("idx-turbo-switch").addEventListener("change", (e) => setTurboIndexing(e.target.checked));
+      }
+      if ($("home-watch-switch")) {
+        $("home-watch-switch").addEventListener("change", (e) => setLiveWatch(e.target.checked));
+      }
+
+      $("tuning-form").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        try {
+          const res = await api("/api/tuning", {
+            method: "POST",
+            body: JSON.stringify({
+              compute_policy: $("tune-policy").value,
+              turbo_indexing: Boolean($("tune-turbo")?.checked),
+              live_watch: Boolean($("tune-watch")?.checked),
+              watch_debounce_s: Number($("tune-debounce")?.value ?? 15),
+              gpu_cache_limit_mb: Number($("tune-gpucap").value),
+              max_image_mb: Number($("tune-imgmb")?.value ?? 10),
+              compact_threshold_pct: Number($("tune-compact").value),
+              max_loaded_roots: Number($("tune-lru").value),
+            }),
+          });
+          showToast(`Saved tuning (${res.compute_policy}, Turbo ${res.turbo_indexing ? "ON" : "OFF"}, Watch ${res.live_watch ? "ON" : "OFF"}).`);
+          await refreshHealth();
+        } catch (err) {
+          showToast(`Tuning failed: ${err.message}`, true);
+        }
+      });
+
+      $("btn-run-bench").addEventListener("click", async () => {
+        const rows = Number($("bench-rows-select").value || 100000);
+        const b = $("btn-run-bench");
+        b.disabled = true;
+        b.textContent = "Benchmarking…";
+        $("bench-output").textContent = `Running live ${rows.toLocaleString()} × 256D Metal char4 INT8 + Core ML ANE benchmark…`;
+        try {
+          const res = await api("/api/bench", { method: "POST", body: JSON.stringify({ rows, iters: 5 }) });
+          const ane = res.ane_embedder || {};
+          const aneTxt = ane.skipped
+            ? `ANE: skipped (${ane.reason || "mock"})`
+            : `ANE (${ane.compute_units}): ${ane.encode_p50_ms} ms encode · ${ane.ipc_p50_ms} ms IPC · ${ane.rss_mib} MiB RSS`;
+          $("bench-output").textContent =
+            `Metal char4 (${rows.toLocaleString()} × 256D): ${res.gallery_score_p50_ms} ms score · ${res.gallery_topk16_p50_ms} ms Top-16 · ${res.effective_bandwidth_gb_s} GB/s · ${res.metal_vs_cpu_max_abs_diff} CPU diff\n${aneTxt}`;
+          showToast("Benchmark complete.");
+          await refreshHealth();
+        } catch (err) {
+          $("bench-output").textContent = `Benchmark failed: ${err.message}`;
+          showToast(`Bench failed: ${err.message}`, true);
+        } finally {
+          b.disabled = false;
+          b.textContent = "Run Benchmark";
+        }
+      });
+
+      function setMcpTab(client) {
+        state.mcpClient = client;
+        for (const t of document.querySelectorAll(".mcp-tab")) {
+          t.setAttribute("aria-pressed", String(t.dataset.client === client));
+        }
+        $("mcp-snippet").textContent = MCP_SNIPPETS[client] || "";
+      }
+      for (const t of document.querySelectorAll(".mcp-tab")) {
+        t.addEventListener("click", () => setMcpTab(t.dataset.client));
+      }
+      $("btn-copy-mcp").addEventListener("click", async () => {
+        try { await navigator.clipboard.writeText($("mcp-snippet").textContent); showToast("Copied MCP snippet"); } catch { showToast("Clipboard unavailable", true); }
+      });
+
+      // Live 2.5s telemetry poll on Home or while background indexing is active
+      setInterval(() => {
+        const isIndexing = Boolean(state.health?.indexing?.busy);
+        if (!document.hidden && (state.view === "home" || isIndexing)) refreshHealth(true);
+      }, 2500);
+
+      setMcpTab("claude");
+      setView(location.hash.replace(/^#\/?/, "") || "home", false);
+      refreshHealth(false);
+    })();
+  </script>
+</body>
+</html>

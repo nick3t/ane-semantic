@@ -1,0 +1,15 @@
+__pycache__/
+*.py[cod]
+*.dylib
+*.so
+*.mlpackage/
+*.npy
+*.npz
+.pytest_cache/
+.ruff_cache/
+.venv/
+dist/
+build/
+*.egg-info/
+.DS_Store
+uv.lock
